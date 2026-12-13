@@ -14,6 +14,56 @@ import type {
   SyncLogEntry,
   WeatherForecastPayload,
 } from '../../types/climate';
+import {
+  buildDeterministicBriefingStatic,
+  exportDatasetStatic,
+  getAnalyticalInsightsStatic,
+  getBangladeshOverviewStatic,
+  getBatchCurrentWeatherStatic,
+  getClimateProjectionsStatic,
+  getClimateTrendsStatic,
+  getCountryComparisonStatic,
+  getExtremeWeatherStatic,
+  getHistoricalWeatherStatic,
+  getPointCurrentWeatherStatic,
+  getSavedLocationsStatic,
+  getSyncStatusStatic,
+  getWeatherForecastStatic,
+  queryExplorerRecordsStatic,
+  removeSavedLocationStatic,
+  saveLocationStatic,
+  searchLocationsStatic,
+} from './staticClimateService';
+
+// Detect static hosting (GitHub Pages or explicit VITE_STATIC_MODE=true)
+let staticMode: boolean =
+  import.meta.env.VITE_STATIC_MODE === 'true' ||
+  (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io'));
+
+async function withBackendFallback<T>(
+  backendFn: () => Promise<T>,
+  staticFn: () => Promise<T> | T
+): Promise<T> {
+  if (staticMode) {
+    return await staticFn();
+  }
+  try {
+    return await backendFn();
+  } catch (err) {
+    if (err instanceof BackendUnavailableError) {
+      staticMode = true;
+      return await staticFn();
+    }
+    throw err;
+  }
+}
+
+class BackendUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BackendUnavailableError';
+  }
+}
 
 async function apiGet<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   const url = new URL(path, window.location.origin);
@@ -24,10 +74,23 @@ async function apiGet<T>(path: string, params?: Record<string, string | number |
       }
     }
   }
-  const res = await fetch(url.toString());
+  let res: Response;
+  try {
+    res = await fetch(url.toString());
+  } catch {
+    throw new BackendUnavailableError('Backend server is unreachable');
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (res.status === 404 && !contentType.includes('application/json')) {
+    throw new BackendUnavailableError('Static host detected (no /api backend)');
+  }
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
     throw new Error(errBody.error || `Request failed with status ${res.status}`);
+  }
+  if (!contentType.includes('application/json')) {
+    throw new BackendUnavailableError('Non-JSON response from /api route');
   }
   return (await res.json()) as T;
 }
@@ -44,28 +107,56 @@ function locParams(loc: LocationInfo) {
 }
 
 export async function searchLocationsApi(q: string): Promise<LocationInfo[]> {
-  const res = await apiGet<{ results: LocationInfo[] }>('/api/locations/search', { q, count: 8 });
-  return res.results;
+  return withBackendFallback(
+    async () => {
+      const res = await apiGet<{ results: LocationInfo[] }>('/api/locations/search', { q, count: 8 });
+      return res.results;
+    },
+    () => searchLocationsStatic(q, 8)
+  );
 }
 
 export async function fetchWeatherSummary(loc: LocationInfo) {
-  return apiGet<{
-    forecast: WeatherForecastPayload;
-    globalMap: { points: GlobalMapPoint[]; attribution: SourceAttribution };
-    monitoredLocationsCount: number;
-  }>('/api/weather/summary', locParams(loc));
+  return withBackendFallback(
+    () =>
+      apiGet<{
+        forecast: WeatherForecastPayload;
+        globalMap: { points: GlobalMapPoint[]; attribution: SourceAttribution };
+        monitoredLocationsCount: number;
+      }>('/api/weather/summary', locParams(loc)),
+    async () => {
+      const [forecast, globalMap] = await Promise.all([
+        getWeatherForecastStatic(loc, 7),
+        getBatchCurrentWeatherStatic(),
+      ]);
+      return {
+        forecast,
+        globalMap,
+        monitoredLocationsCount: globalMap.points.length,
+      };
+    }
+  );
 }
 
 export async function fetchCurrentWeather(loc: LocationInfo) {
-  return apiGet<WeatherForecastPayload>('/api/weather/current', locParams(loc));
+  return withBackendFallback(
+    () => apiGet<WeatherForecastPayload>('/api/weather/current', locParams(loc)),
+    () => getWeatherForecastStatic(loc, 7)
+  );
 }
 
 export async function fetchWeatherForecast(loc: LocationInfo, days = 14) {
-  return apiGet<WeatherForecastPayload>('/api/weather/forecast', { ...locParams(loc), days });
+  return withBackendFallback(
+    () => apiGet<WeatherForecastPayload>('/api/weather/forecast', { ...locParams(loc), days }),
+    () => getWeatherForecastStatic(loc, days)
+  );
 }
 
 export async function fetchGlobalMap() {
-  return apiGet<{ points: GlobalMapPoint[]; attribution: SourceAttribution }>('/api/weather/global-map');
+  return withBackendFallback(
+    () => apiGet<{ points: GlobalMapPoint[]; attribution: SourceAttribution }>('/api/weather/global-map'),
+    () => getBatchCurrentWeatherStatic()
+  );
 }
 
 export async function fetchPointWeather(params: {
@@ -77,15 +168,19 @@ export async function fetchPointWeather(params: {
   timezone?: string;
   region?: string;
 }) {
-  return apiGet<{ point: GlobalMapPoint; attribution: SourceAttribution }>('/api/weather/point', {
-    lat: params.latitude,
-    lon: params.longitude,
-    name: params.name,
-    country: params.country,
-    countryCode: params.countryCode,
-    timezone: params.timezone,
-    region: params.region,
-  });
+  return withBackendFallback(
+    () =>
+      apiGet<{ point: GlobalMapPoint; attribution: SourceAttribution }>('/api/weather/point', {
+        lat: params.latitude,
+        lon: params.longitude,
+        name: params.name,
+        country: params.country,
+        countryCode: params.countryCode,
+        timezone: params.timezone,
+        region: params.region,
+      }),
+    () => getPointCurrentWeatherStatic(params)
+  );
 }
 
 export async function fetchHistoricalWeather(params: {
@@ -94,12 +189,16 @@ export async function fetchHistoricalWeather(params: {
   endDate: string;
   source: 'open-meteo-era5' | 'nasa-power';
 }) {
-  return apiGet<HistoricalAnalysisPayload>('/api/weather/historical', {
-    ...locParams(params.location),
-    startDate: params.startDate,
-    endDate: params.endDate,
-    source: params.source,
-  });
+  return withBackendFallback(
+    () =>
+      apiGet<HistoricalAnalysisPayload>('/api/weather/historical', {
+        ...locParams(params.location),
+        startDate: params.startDate,
+        endDate: params.endDate,
+        source: params.source,
+      }),
+    () => getHistoricalWeatherStatic(params)
+  );
 }
 
 export async function fetchClimateTrends(params: {
@@ -109,13 +208,17 @@ export async function fetchClimateTrends(params: {
   baselineStartYear: number;
   baselineEndYear: number;
 }) {
-  return apiGet<ClimateTrendsPayload>('/api/climate/trends', {
-    ...locParams(params.location),
-    startYear: params.startYear,
-    endYear: params.endYear,
-    baselineStartYear: params.baselineStartYear,
-    baselineEndYear: params.baselineEndYear,
-  });
+  return withBackendFallback(
+    () =>
+      apiGet<ClimateTrendsPayload>('/api/climate/trends', {
+        ...locParams(params.location),
+        startYear: params.startYear,
+        endYear: params.endYear,
+        baselineStartYear: params.baselineStartYear,
+        baselineEndYear: params.baselineEndYear,
+      }),
+    () => getClimateTrendsStatic(params)
+  );
 }
 
 export async function fetchClimateProjections(params: {
@@ -127,15 +230,19 @@ export async function fetchClimateProjections(params: {
   projectionStartYear: number;
   projectionEndYear: number;
 }) {
-  return apiGet<ClimateProjectionsPayload>('/api/climate/projections', {
-    ...locParams(params.location),
-    models: params.models.join(','),
-    variable: params.variable,
-    referenceStartYear: params.referenceStartYear,
-    referenceEndYear: params.referenceEndYear,
-    projectionStartYear: params.projectionStartYear,
-    projectionEndYear: params.projectionEndYear,
-  });
+  return withBackendFallback(
+    () =>
+      apiGet<ClimateProjectionsPayload>('/api/climate/projections', {
+        ...locParams(params.location),
+        models: params.models.join(','),
+        variable: params.variable,
+        referenceStartYear: params.referenceStartYear,
+        referenceEndYear: params.referenceEndYear,
+        projectionStartYear: params.projectionStartYear,
+        projectionEndYear: params.projectionEndYear,
+      }),
+    () => getClimateProjectionsStatic(params)
+  );
 }
 
 export async function fetchCountryComparison(params: {
@@ -145,13 +252,17 @@ export async function fetchCountryComparison(params: {
   baselineStartYear: number;
   baselineEndYear: number;
 }) {
-  return apiGet<CountryComparisonPayload>('/api/climate/compare', {
-    countries: params.countries.join(','),
-    startYear: params.startYear,
-    endYear: params.endYear,
-    baselineStartYear: params.baselineStartYear,
-    baselineEndYear: params.baselineEndYear,
-  });
+  return withBackendFallback(
+    () =>
+      apiGet<CountryComparisonPayload>('/api/climate/compare', {
+        countries: params.countries.join(','),
+        startYear: params.startYear,
+        endYear: params.endYear,
+        baselineStartYear: params.baselineStartYear,
+        baselineEndYear: params.baselineEndYear,
+      }),
+    () => getCountryComparisonStatic(params)
+  );
 }
 
 export async function fetchExtremeWeather(params: {
@@ -163,15 +274,19 @@ export async function fetchExtremeWeather(params: {
   heavyPrecipMm: number;
   dryDayMm: number;
 }) {
-  return apiGet<ExtremeWeatherPayload>('/api/analytics/extremes', {
-    ...locParams(params.location),
-    startDate: params.startDate,
-    endDate: params.endDate,
-    hotDayC: params.hotDayC,
-    coldDayC: params.coldDayC,
-    heavyPrecipMm: params.heavyPrecipMm,
-    dryDayMm: params.dryDayMm,
-  });
+  return withBackendFallback(
+    () =>
+      apiGet<ExtremeWeatherPayload>('/api/analytics/extremes', {
+        ...locParams(params.location),
+        startDate: params.startDate,
+        endDate: params.endDate,
+        hotDayC: params.hotDayC,
+        coldDayC: params.coldDayC,
+        heavyPrecipMm: params.heavyPrecipMm,
+        dryDayMm: params.dryDayMm,
+      }),
+    () => getExtremeWeatherStatic(params)
+  );
 }
 
 export async function fetchAnalyticalInsights(params: {
@@ -181,35 +296,43 @@ export async function fetchAnalyticalInsights(params: {
   baselineStartYear: number;
   baselineEndYear: number;
 }) {
-  return apiGet<{ insights: AnalyticalInsight[]; trends: ClimateTrendsPayload }>('/api/analytics/insights', {
-    ...locParams(params.location),
-    startYear: params.startYear,
-    endYear: params.endYear,
-    baselineStartYear: params.baselineStartYear,
-    baselineEndYear: params.baselineEndYear,
-  });
+  return withBackendFallback(
+    () =>
+      apiGet<{ insights: AnalyticalInsight[]; trends: ClimateTrendsPayload }>('/api/analytics/insights', {
+        ...locParams(params.location),
+        startYear: params.startYear,
+        endYear: params.endYear,
+        baselineStartYear: params.baselineStartYear,
+        baselineEndYear: params.baselineEndYear,
+      }),
+    () => getAnalyticalInsightsStatic(params)
+  );
 }
 
 export async function fetchBangladeshOverview(cityId?: string) {
-  return apiGet<{
-    selectedCity: LocationInfo & { division: string; coastal: boolean };
-    liveCities: GlobalMapPoint[];
-    liveAttribution: SourceAttribution;
-    cityTrends: ClimateTrendsPayload;
-    nationalBgd: {
-      iso3: string;
-      name: string;
-      meanTemperature: number | null;
-      baselineTemperature: number | null;
-      recentAnomaly: number | null;
-      tempChangePerDecade: number | null;
-      annualPrecipitation: number | null;
-      precipChangePerDecade: number | null;
-      validYears: number;
-      coveragePct: number;
-    } | null;
-    nationalAttribution: SourceAttribution;
-  }>('/api/bangladesh/overview', { cityId });
+  return withBackendFallback(
+    () =>
+      apiGet<{
+        selectedCity: LocationInfo & { division: string; coastal: boolean };
+        liveCities: GlobalMapPoint[];
+        liveAttribution: SourceAttribution;
+        cityTrends: ClimateTrendsPayload;
+        nationalBgd: {
+          iso3: string;
+          name: string;
+          meanTemperature: number | null;
+          baselineTemperature: number | null;
+          recentAnomaly: number | null;
+          tempChangePerDecade: number | null;
+          annualPrecipitation: number | null;
+          precipChangePerDecade: number | null;
+          validYears: number;
+          coveragePct: number;
+        } | null;
+        nationalAttribution: SourceAttribution;
+      }>('/api/bangladesh/overview', { cityId }),
+    () => getBangladeshOverviewStatic(cityId)
+  );
 }
 
 export async function fetchExplorerRecords(params: {
@@ -225,48 +348,78 @@ export async function fetchExplorerRecords(params: {
   page: number;
   pageSize: number;
 }) {
-  return apiGet<{
-    rows: DataExplorerRecord[];
-    total: number;
-    page: number;
-    pageSize: number;
-    totalPages: number;
-    facets: {
-      countries: string[];
-      variables: string[];
-      sources: string[];
-      classifications: string[];
-    };
-  }>('/api/explorer/records', params);
+  return withBackendFallback(
+    () =>
+      apiGet<{
+        rows: DataExplorerRecord[];
+        total: number;
+        page: number;
+        pageSize: number;
+        totalPages: number;
+        facets: {
+          countries: string[];
+          variables: string[];
+          sources: string[];
+          classifications: string[];
+        };
+      }>('/api/explorer/records', params),
+    () => queryExplorerRecordsStatic(params)
+  );
 }
 
 export async function fetchSyncStatus() {
-  return apiGet<{ sources: DataSourceInfo[]; logs: SyncLogEntry[] }>('/api/sync/status');
+  return withBackendFallback(
+    () => apiGet<{ sources: DataSourceInfo[]; logs: SyncLogEntry[] }>('/api/sync/status'),
+    () => getSyncStatusStatic()
+  );
 }
 
 export async function fetchSavedLocationsApi(): Promise<LocationInfo[]> {
-  const res = await apiGet<{ locations: LocationInfo[] }>('/api/saved-locations');
-  return res.locations;
+  return withBackendFallback(
+    async () => {
+      const res = await apiGet<{ locations: LocationInfo[] }>('/api/saved-locations');
+      return res.locations;
+    },
+    () => getSavedLocationsStatic()
+  );
 }
 
 export async function saveLocationApi(loc: LocationInfo): Promise<LocationInfo[]> {
-  const res = await fetch('/api/saved-locations', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(loc),
-  });
-  if (!res.ok) throw new Error('Failed to save location');
-  const data = (await res.json()) as { locations: LocationInfo[] };
-  return data.locations;
+  return withBackendFallback(
+    async () => {
+      const res = await fetch('/api/saved-locations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(loc),
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.status === 404 && !ct.includes('application/json')) {
+        throw new BackendUnavailableError('Static host');
+      }
+      if (!res.ok) throw new Error('Failed to save location');
+      const data = (await res.json()) as { locations: LocationInfo[] };
+      return data.locations;
+    },
+    () => saveLocationStatic(loc)
+  );
 }
 
 export async function removeSavedLocationApi(id: string): Promise<LocationInfo[]> {
-  const res = await fetch(`/api/saved-locations/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  if (!res.ok) throw new Error('Failed to remove saved location');
-  const data = (await res.json()) as { locations: LocationInfo[] };
-  return data.locations;
+  return withBackendFallback(
+    async () => {
+      const res = await fetch(`/api/saved-locations/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.status === 404 && !ct.includes('application/json')) {
+        throw new BackendUnavailableError('Static host');
+      }
+      if (!res.ok) throw new Error('Failed to remove saved location');
+      const data = (await res.json()) as { locations: LocationInfo[] };
+      return data.locations;
+    },
+    () => removeSavedLocationStatic(id)
+  );
 }
 
 export async function downloadDatasetExport(payload: {
@@ -276,28 +429,38 @@ export async function downloadDatasetExport(payload: {
   columns: string[];
   rows: Array<Record<string, string | number | boolean | null>>;
 }): Promise<void> {
-  const safeFilename = payload.filename.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 75) || 'climate_dataset';
-  const res = await fetch('/api/export', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...payload,
-      filename: safeFilename,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || 'Export failed');
-  }
-  const blob = await res.blob();
-  const blobUrl = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = blobUrl;
-  a.download = `${safeFilename}.${payload.format}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+  return withBackendFallback(
+    async () => {
+      const safeFilename = payload.filename.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 75) || 'climate_dataset';
+      const res = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...payload,
+          filename: safeFilename,
+        }),
+      });
+      if (res.status === 404 || res.status === 405) {
+        throw new BackendUnavailableError('Static host');
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Export failed');
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${safeFilename}.${payload.format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+    },
+    () => {
+      exportDatasetStatic(payload);
+    }
+  );
 }
 
 export async function fetchClimateBriefing(payload: {
@@ -320,15 +483,23 @@ export async function fetchClimateBriefing(payload: {
   recent5YearAnomalyC?: number | null;
   sourceName: string;
 }): Promise<ClimateBriefingPayload> {
-  const res = await fetch('/api/analytics/explain', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || `Briefing request failed (${res.status})`);
-  }
-  return (await res.json()) as ClimateBriefingPayload;
+  return withBackendFallback(
+    async () => {
+      const res = await fetch('/api/analytics/explain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const ct = res.headers.get('content-type') || '';
+      if ((res.status === 404 || res.status === 405) && !ct.includes('application/json')) {
+        throw new BackendUnavailableError('Static host');
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Briefing request failed (${res.status})`);
+      }
+      return (await res.json()) as ClimateBriefingPayload;
+    },
+    () => buildDeterministicBriefingStatic(payload)
+  );
 }
-

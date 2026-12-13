@@ -1,14 +1,17 @@
 # ClimaScope — Global Weather & Climate Data Explorer
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0284c7.svg)](https://rifat-009.github.io/climascope-climate-explorer/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-16a34a.svg)](LICENSE)
 [![React 19](https://img.shields.io/badge/React-19-0ea5e9.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-16a34a.svg)](https://nodejs.org/)
 [![Open Data](https://img.shields.io/badge/Data-Open--Meteo%20%7C%20ERA5%20%7C%20NASA%20POWER%20%7C%20World%20Bank-0f766e.svg)](#open-scientific-data-sources)
 
+**Live Deployment:** [https://rifat-009.github.io/climascope-climate-explorer/](https://rifat-009.github.io/climascope-climate-explorer/)
+
 **ClimaScope** is a full-stack environmental intelligence and meteorological analytics platform that I designed and built from scratch to unify real-time weather monitoring, interactive global mapping, multi-decade historical reanalysis, climate change anomaly detection, and CMIP6 climate model projections inside one scientifically rigorous interface.
 
-Every metric, chart, table, and map marker in this application is driven by **100% real-world open scientific APIs**—zero mock datasets and zero API keys required for core weather and climate analysis.
+Every metric, chart, table, and map marker in this application is driven by **100% real-world open scientific APIs**—zero mock datasets and zero API keys required for core weather and climate analysis. It supports both **full-stack Node.js + Express + SQLite mode** and **zero-backend static deployment (GitHub Pages)** via automatic CORS-enabled direct scientific API fallback.
 
 ---
 
@@ -129,8 +132,8 @@ All primary data sources work **out of the box without any API key**:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/climascope-global-weather-climate-explorer.git
-cd climascope-global-weather-climate-explorer
+git clone https://github.com/Rifat-009/climascope-climate-explorer.git
+cd climascope-climate-explorer
 
 # 2. Install dependencies
 npm install
@@ -141,6 +144,13 @@ cp .env.example .env
 # 4. Start the full-stack Express + Vite dev server on http://localhost:3000
 npm run dev
 ```
+
+### Deploying to GitHub Pages
+This repository includes a preconfigured GitHub Actions workflow (`.github/workflows/deploy-pages.yml`):
+1. Push your code to the `main` branch.
+2. Open your repository on GitHub and go to **Settings → Pages**.
+3. Under **Build and deployment → Source**, select **GitHub Actions**.
+4. The workflow automatically builds the Vite static bundle with `VITE_BASE_PATH=/climascope-climate-explorer/` and `VITE_STATIC_MODE=true`, adds `.nojekyll` and `404.html`, and publishes to `https://rifat-009.github.io/climascope-climate-explorer/`.
 
 ### Available Scripts
 
