@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  body {
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leaflet overrides for clean scientific aesthetic */
+.leaflet-container {
+  font-family: var(--font-body);
+  background: #e2e8f0;
+  z-index: 1;
+}
+.dark .leaflet-container {
+  background: #0f172a;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 8px;
+  padding: 0;
+  box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.16);
+  border: 1px solid #e2e8f0;
+}
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: #111827;
+  color: #f1f5f9;
+  border-color: #1e293b;
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+.weather-station-div-icon {
+  background: transparent;
+  border: none;
+}
+.weather-station-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  user-select: none;
+}
+.weather-station-chip:hover {
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.36);
+}
+.weather-station-chip.is-selected {
+  transform: scale(1.15);
+  border-color: #0f172a;
+  box-shadow: 0 0 0 2px #ffffff, 0 4px 14px rgba(15, 23, 42, 0.45);
+}
+.dark .weather-station-chip.is-selected {
+  border-color: #f8fafc;
+  box-shadow: 0 0 0 2px #0284c7, 0 4px 14px rgba(2, 132, 199, 0.55);
+}
+.leaflet-tooltip.weather-station-tooltip {
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+}
+.leaflet-tooltip-top.weather-station-tooltip::before {
+  border-top-color: rgba(15, 23, 42, 0.92);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}

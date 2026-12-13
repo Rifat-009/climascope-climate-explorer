@@ -1,0 +1,6 @@
+{
+  "name": "Global Weather & Climate Data Explorer",
+  "description": "Full-stack interactive environmental intelligence platform for real-time weather monitoring, forecasts, historical reanalysis, climate trend analytics, CMIP6 projections, and Bangladesh climate insights.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

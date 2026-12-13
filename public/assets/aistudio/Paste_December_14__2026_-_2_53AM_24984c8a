@@ -1,0 +1,2044 @@
+# PROJECT MASTER DOCUMENTATION
+# GLOBAL WEATHER & CLIMATE DATA EXPLORER
+
+**Project Name:** Global Weather & Climate Data Explorer  
+**Project Type:** Full-Stack Interactive Web Application  
+**Development Environment:** Google Antigravity  
+**Primary Purpose:** Weather Monitoring, Climate Analysis, Data Visualization, and Environmental Intelligence  
+**Target Users:** Students, Researchers, Data Analysts, Environmental Enthusiasts, and General Users  
+**Primary Region:** Global  
+**Special Focus:** Bangladesh and South Asia  
+**Main Requirement:** Build a complete, responsive, professional, fully functional web application using legitimate real-world weather and climate data sources, free or free-tier APIs, and interactive visualizations.
+
+---
+
+# 1. MASTER INSTRUCTION FOR ANTIGRAVITY
+
+Act as a senior full-stack developer, software architect, data engineer, climate-data analyst, UI/UX designer, database engineer, and quality assurance engineer.
+
+Your responsibility is to design, develop, test, and prepare a complete application called:
+
+**Global Weather & Climate Data Explorer**
+
+The application must allow users to explore current weather conditions, short-term forecasts, historical weather records, long-term climate patterns, temperature changes, precipitation, wind, humidity, and other environmental indicators.
+
+This must be a real, data-driven application.
+
+Do not create only a frontend mockup or a static dashboard. Build a complete system with:
+
+- Responsive frontend
+- Backend/API integration
+- Real weather and climate data
+- Data processing and validation
+- Database storage where appropriate
+- Interactive charts
+- Interactive geographic maps
+- Search and filtering
+- Historical data analysis
+- Climate trend analysis
+- Downloadable datasets
+- Data-source documentation
+- Automated and manual testing
+
+All visible controls must work.
+
+All displayed analytical values must come from actual data or clearly identified calculations.
+
+Do not use random values, fabricated weather conditions, invented forecasts, or fake climate statistics.
+
+Before coding:
+1. Inspect the workspace.
+2. Read this entire specification.
+3. Verify all proposed data sources and their usage conditions.
+4. Design the application architecture.
+5. Create the development plan.
+6. Design the database schema.
+7. Identify API credentials, if any.
+8. Start implementation phase by phase.
+9. Test each feature before declaring it complete.
+
+Continue implementation after preparing the plan. Do not stop at documentation.
+
+---
+
+# 2. PROJECT PURPOSE AND OBJECTIVES
+
+## Problem Statement
+
+Weather and climate information is available from many different platforms, but users often need to visit multiple websites to explore current weather, historical observations, climate trends, and environmental indicators.
+
+This project aims to provide one interactive platform where users can explore weather and climate information from multiple legitimate sources through a clear and professional interface.
+
+## Main Objectives
+
+1. Display current weather conditions for locations worldwide.
+2. Provide short-term weather forecasts.
+3. Allow users to explore historical weather data.
+4. Analyze long-term temperature and precipitation trends.
+5. Compare weather and climate indicators between different locations.
+6. Visualize weather conditions on an interactive world map.
+7. Identify temperature extremes, rainfall patterns, and other environmental changes.
+8. Explore climate-model projections using clearly labeled scenarios.
+9. Allow users to download weather and climate datasets.
+10. Generate meaningful analytical insights from actual data.
+11. Provide a special Bangladesh weather and climate analysis section.
+12. Create a portfolio-quality project demonstrating data analytics, data engineering, API integration, and full-stack development.
+
+---
+
+# 3. IMPORTANT SCIENTIFIC DATA DISTINCTIONS
+
+This section is mandatory.
+
+The application must distinguish between the following data categories.
+
+## A. Current Weather
+
+Weather conditions available for the current time or latest available model update.
+
+Examples:
+- Temperature
+- Feels-like temperature
+- Relative humidity
+- Wind speed
+- Wind direction
+- Precipitation
+- Cloud cover
+- Atmospheric pressure
+
+## B. Weather Forecast
+
+Model-based estimates of future weather conditions.
+
+Examples:
+- Hourly forecast
+- Daily forecast
+- Rain probability
+- Expected maximum and minimum temperature
+- Expected wind speed
+
+Always display the forecast period and the time of the last model update when provided.
+
+## C. Historical Weather
+
+Past weather information from weather stations, weather models, or reanalysis products.
+
+Examples:
+- Historical daily temperature
+- Historical hourly temperature
+- Historical precipitation
+- Historical wind
+- Historical humidity
+
+Always identify whether a value represents a direct observation, model estimate, or reanalysis product.
+
+## D. Climate Analysis
+
+Long-term patterns and statistics calculated from historical climate information.
+
+Examples:
+- Annual average temperature
+- Monthly temperature patterns
+- Precipitation trends
+- Number of unusually hot days
+- Long-term temperature anomalies
+- Drought-related indicators where valid data is available
+
+Use appropriate reference periods and explain the methodology.
+
+## E. Climate Projections
+
+Model-based future climate scenarios.
+
+Examples:
+- Projected temperature changes
+- Projected precipitation changes
+- Future climate-model comparisons
+- Different emissions scenarios where supported
+
+Clearly identify:
+- Model name
+- Scenario
+- Reference period
+- Projection period
+- Spatial resolution
+- Variable
+- Units
+
+Never present climate projections as certain future weather forecasts.
+
+Do not combine weather forecasts, historical reanalysis, and climate projections into one continuous line without clear separation and explanation.
+
+---
+
+# 4. TECHNOLOGY STACK
+
+Use a modern, maintainable technology stack.
+
+## Frontend
+
+- Next.js with App Router
+- React
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- Lucide icons
+- Recharts for analytical charts
+- React Leaflet or MapLibre GL JS for geographic visualization
+- TanStack Table for data tables
+- React Hook Form
+- Zod for validation
+
+Use the mapping library that is most reliable with the chosen framework.
+
+## Backend
+
+Use:
+- Next.js server-side route handlers
+- TypeScript
+- Node.js
+- Server-side API integrations
+- Zod validation
+- Data-processing utilities
+
+Use a separate Python service only when there is a clear benefit.
+
+## Data Processing
+
+- Python
+- Pandas
+- NumPy
+- SQL
+- TypeScript data-processing utilities
+
+## Database
+
+Preferred:
+- Supabase PostgreSQL
+
+Alternative:
+- Local PostgreSQL
+- SQLite for local development
+
+Use database migrations, indexes, relationships, and validation.
+
+## Deployment
+
+Preferred:
+- Vercel for the web application
+- Supabase for database and optional authentication
+- GitHub for source control
+
+Use a separate backend hosting service only if necessary.
+
+Check current free-tier limitations before selecting services.
+
+---
+
+# 5. DESIGN AND USER EXPERIENCE
+
+Build a professional environmental intelligence platform.
+
+The application should look like a modern weather analytics and climate research dashboard.
+
+## Design Direction
+
+Use:
+- Clean professional layout
+- Light-neutral background
+- Dark navy or charcoal text
+- Blue and teal accent colors
+- Clear typography
+- Consistent spacing
+- Modern cards
+- Professional charts
+- Interactive maps
+- Subtle shadows
+- Clear icons
+- Responsive data tables
+
+Use colors consistently to distinguish:
+- Temperature
+- Rainfall
+- Wind
+- Humidity
+- Climate indicators
+- Alerts
+
+Avoid:
+- Overcrowded layouts
+- Excessive gradients
+- Unnecessary animations
+- Fake weather illustrations
+- Fake data
+- Non-functional buttons
+- Excessive decorative components
+
+## Main Layout
+
+Desktop:
+- Left sidebar navigation
+- Top navigation
+- Main content area
+- Responsive KPI grid
+- Chart sections
+- Map visualization
+
+Mobile:
+- Collapsible navigation
+- Responsive KPI cards
+- Mobile-friendly charts
+- Touch-friendly filters
+- Responsive maps
+- Scrollable tables
+
+## Global Interface Elements
+
+Include:
+- Application logo
+- Application name
+- Global location search
+- Current location selector, with permission if geolocation is used
+- Unit selector
+- Date-range selector
+- Light/dark theme
+- Data update indicator
+- Data-source information
+- Footer and documentation links
+
+Allow users to choose Celsius or Fahrenheit and km/h, mph, or m/s where relevant.
+
+Unit changes must update all relevant displayed values consistently.
+
+---
+
+# 6. APPLICATION PAGES AND MODULES
+
+Build every page listed below.
+
+## PAGE 1 — HOME / GLOBAL OVERVIEW
+
+Purpose: Give users a quick overview of current global weather and climate information.
+
+Include:
+
+### Main KPI Cards
+
+- Number of locations currently available
+- Current selected location temperature
+- Current selected location humidity
+- Current selected location wind speed
+- Today's precipitation
+- Current weather condition
+
+Do not create global average weather statistics unless a valid methodology and dataset support the calculation.
+
+### Main Sections
+
+- Search for a city or location
+- Selected location's current weather
+- Hourly forecast preview
+- Seven-day forecast
+- Global weather map
+- Temperature distribution
+- Recent weather observations
+- Climate highlights
+- Data-source status
+
+### Interactions
+
+- Search location
+- Select a saved location
+- Change units
+- Navigate to detailed forecast
+- Open historical analysis
+- Select map locations
+
+The home page must load actual weather data.
+
+If the API fails, show a clear error and retry option.
+
+## PAGE 2 — LIVE WEATHER EXPLORER
+
+Purpose: Explore current weather conditions worldwide.
+
+Allow users to search:
+- City
+- Country
+- Region
+- Coordinates
+
+Display:
+
+- Temperature
+- Feels-like temperature
+- Weather condition
+- Relative humidity
+- Wind speed
+- Wind direction
+- Wind gusts
+- Atmospheric pressure
+- Cloud cover
+- Precipitation
+- Visibility where available
+- Sunrise
+- Sunset
+- UV index where available
+
+Additional features:
+- Location search
+- Favorite locations
+- Recent locations
+- Weather detail cards
+- Unit conversion
+- Last update time
+- Source attribution
+
+Users should be able to switch between different locations without reloading the entire application.
+
+## PAGE 3 — WEATHER FORECAST
+
+Purpose: Provide detailed forecast exploration.
+
+Include:
+- Hourly forecast
+- Daily forecast
+- Temperature forecast
+- Precipitation forecast
+- Rain probability
+- Wind forecast
+- Humidity forecast
+- UV index where available
+- Sunrise and sunset
+
+Allow users to:
+- Select a location
+- View hourly data
+- View daily data
+- Select forecast days supported by the source
+- Compare temperature and precipitation
+- Switch chart variables
+- Change units
+
+Visualizations:
+- Hourly temperature line chart
+- Daily maximum/minimum temperature chart
+- Precipitation bar chart
+- Wind speed chart
+- Humidity chart
+
+Clearly display the forecast horizon and data update time.
+
+Do not describe forecasts as guaranteed weather conditions.
+
+## PAGE 4 — GLOBAL WEATHER MAP
+
+This must be one of the main features.
+
+Build a fully interactive world map.
+
+Use a suitable mapping library such as MapLibre or React Leaflet.
+
+### Map Features
+
+- World map
+- Zoom in/out
+- Pan
+- Location markers
+- Location search
+- Layer selection
+- Country selection
+- Selected-location details
+- Map legend
+- Responsive design
+
+### Weather Map Layers
+
+Implement available layers using actual supported data:
+
+1. Temperature
+2. Precipitation
+3. Wind speed
+4. Relative humidity
+5. Cloud cover
+6. Weather conditions
+
+Use colored markers or a data-supported spatial layer.
+
+Do not present a collection of city markers as a continuous weather heatmap.
+
+For a genuine heatmap or raster layer, use a valid gridded dataset or a documented tile service.
+
+### Map Interactions
+
+When a user clicks a location:
+- Display location name
+- Display coordinates
+- Display current or latest available weather
+- Show temperature
+- Show precipitation
+- Show wind
+- Provide a button to open detailed analysis
+
+Allow users to switch between map layers.
+
+### Mapping Requirements
+
+- Use a reliable free or appropriately licensed map provider.
+- Verify tile usage policies.
+- Include attribution.
+- Avoid relying on a paid mapping API.
+- Do not use unrestricted high-volume requests against public tile servers.
+
+## PAGE 5 — HISTORICAL WEATHER ANALYSIS
+
+Purpose: Explore past weather conditions.
+
+Allow users to select:
+- City or location
+- Country
+- Start date
+- End date
+- Weather variable
+- Time resolution
+
+Available variables where supported:
+- Mean temperature
+- Maximum temperature
+- Minimum temperature
+- Precipitation
+- Relative humidity
+- Wind speed
+- Wind direction
+- Atmospheric pressure
+- Cloud cover
+- Solar radiation
+- Soil moisture
+
+### Visualizations
+
+- Historical temperature line chart
+- Daily temperature chart
+- Monthly average temperature chart
+- Annual temperature chart
+- Precipitation chart
+- Wind-speed trend
+- Humidity trend
+
+### Features
+
+- Custom date range
+- Monthly aggregation
+- Annual aggregation
+- Daily aggregation
+- Data table
+- Statistical summary
+- CSV export
+- Excel export
+
+### Historical Summary
+
+Calculate:
+- Average temperature
+- Maximum temperature
+- Minimum temperature
+- Total precipitation
+- Average wind speed
+- Highest recorded/modelled temperature in the selected dataset
+- Lowest recorded/modelled temperature in the selected dataset
+
+Clearly identify whether these are observations or reanalysis estimates.
+
+Do not label model-derived extremes as official weather-station records.
+
+## PAGE 6 — CLIMATE CHANGE AND LONG-TERM TRENDS
+
+Purpose: Help users explore long-term climate patterns.
+
+This is a major analytical feature.
+
+Include:
+
+### Temperature Analysis
+
+- Long-term annual temperature
+- Monthly temperature patterns
+- Temperature anomalies
+- Decadal averages
+- Change relative to a selected baseline
+- Hot-day frequency where the data supports it
+
+### Precipitation Analysis
+
+- Annual precipitation
+- Monthly precipitation
+- Seasonal precipitation
+- Wet and dry periods
+- Precipitation trends
+- Changes in precipitation distribution
+
+### Other Indicators
+
+Where reliable data is available:
+- Mean relative humidity
+- Wind trends
+- Soil moisture
+- Solar radiation
+- Evapotranspiration
+- Drought-related indicators
+
+### Analytical Features
+
+Allow users to:
+- Select a location
+- Select a country
+- Choose an indicator
+- Select a historical period
+- Select a baseline period
+- Compare different periods
+- Compare locations
+- View annual and monthly trends
+
+### Climate Anomaly Calculation
+
+Use:
+
+Temperature Anomaly = Observed or Reanalysis Temperature − Baseline Average Temperature
+
+Clearly specify:
+- Baseline period
+- Time period
+- Data source
+- Spatial location
+- Calculation method
+
+Do not use arbitrary baseline periods without explaining them.
+
+### Decadal Comparison
+
+Calculate average values for selected decades only when enough valid records exist.
+
+### Trend Analysis
+
+Implement:
+- Linear trend line
+- Change per decade
+- Percentage change where mathematically meaningful
+- Data coverage
+- Sample count
+
+Do not automatically interpret every positive or negative trend as proof of climate change.
+
+Distinguish descriptive statistical trends from causal scientific conclusions.
+
+## PAGE 7 — CLIMATE PROJECTIONS
+
+Purpose: Explore climate-model projections.
+
+Use reliable climate-model datasets.
+
+Include:
+- Projected mean temperature
+- Projected maximum temperature
+- Projected minimum temperature
+- Projected precipitation
+- Model comparison
+- Scenario comparison
+- Reference period
+- Projection period
+
+Allow users to select:
+- Location or country
+- Climate variable
+- Climate model
+- Scenario
+- Time period
+
+Visualizations:
+- Historical reference versus projected values
+- Climate model comparison
+- Scenario comparison
+- Projection range
+- Annual or multi-year average
+
+Where multiple models are available, show their range or ensemble statistics only when calculated correctly.
+
+Explain:
+- These are model-based projections.
+- Different models can produce different results.
+- Results depend on assumptions and scenarios.
+- Projections are not daily weather forecasts.
+
+Never present a single model output as a guaranteed future condition.
+
+## PAGE 8 — COUNTRY COMPARISON
+
+Purpose: Compare weather and climate indicators across countries or selected locations.
+
+Initial country coverage should include:
+- Bangladesh
+- India
+- United States
+- United Kingdom
+- Germany
+- Canada
+- Australia
+- Japan
+- China
+- Brazil
+- France
+- Pakistan
+
+Support additional countries where the selected source provides data.
+
+Comparison options:
+- Average temperature
+- Maximum temperature
+- Minimum temperature
+- Annual precipitation
+- Monthly precipitation
+- Humidity
+- Wind speed
+- Climate anomaly
+- Historical trend
+
+Allow users to select at least two locations or countries.
+
+Include:
+- Side-by-side KPI cards
+- Line charts
+- Bar charts
+- Comparison tables
+- Period selection
+- Indicator selection
+- Source information
+
+Important:
+Compare the same time period, variable, unit, and comparable spatial aggregation.
+
+Do not compare a city observation with a country-wide average without making the distinction clear.
+
+## PAGE 9 — BANGLADESH WEATHER AND CLIMATE INSIGHTS
+
+Create a dedicated Bangladesh analysis section.
+
+Include location search and available analysis for:
+- Dhaka
+- Chattogram
+- Sylhet
+- Rajshahi
+- Khulna
+- Barishal
+- Rangpur
+- Mymensingh
+- Cox's Bazar
+
+Add other locations when reliable geocoding and data coverage permit.
+
+Features:
+
+### Current Weather
+- City-wise temperature
+- Humidity
+- Rainfall
+- Wind speed
+- Weather condition
+
+### Historical Analysis
+- Historical temperature
+- Monthly rainfall
+- Annual rainfall
+- Seasonal weather patterns
+- Temperature extremes in the selected dataset
+
+### Climate Trends
+- Long-term temperature changes
+- Temperature anomalies
+- Precipitation patterns
+- Seasonal differences
+- Model-based climate projections where available
+
+### Bangladesh Dashboard
+
+Display:
+- Selected location
+- Latest available data time
+- Selected time period
+- Temperature trend
+- Precipitation trend
+- Monthly seasonal pattern
+- Comparison between selected cities
+
+Do not make unsupported claims about national records or climate impacts.
+
+Clearly distinguish local city-level information from national statistics.
+
+## PAGE 10 — WEATHER EXTREMES AND ENVIRONMENTAL INSIGHTS
+
+Purpose: Analyze extreme weather indicators.
+
+Include only metrics that can be calculated from the available data.
+
+Possible indicators:
+- Hot days above a selected threshold
+- Cold days below a selected threshold
+- Heavy precipitation days
+- Consecutive dry days
+- Consecutive wet days
+- Maximum daily temperature
+- Minimum daily temperature
+- Maximum daily precipitation
+- Wind-speed extremes
+
+Allow users to select:
+- Location
+- Date range
+- Indicator
+- Threshold
+- Comparison period
+
+Provide:
+- Frequency chart
+- Trend chart
+- Statistical summary
+- Data table
+- Export option
+
+Make thresholds configurable and explain their meaning.
+
+Do not label a threshold as an official extreme-weather definition unless the source or scientific methodology supports it.
+
+## PAGE 11 — DATA EXPLORER
+
+Purpose: Allow users to inspect raw and processed weather and climate records.
+
+Features:
+- Search
+- Location filter
+- Country filter
+- Date filter
+- Variable filter
+- Source filter
+- Data-category filter
+- Sorting
+- Pagination
+- CSV export
+- Excel export
+
+Display fields where available:
+- Location
+- Latitude
+- Longitude
+- Date/time
+- Variable
+- Value
+- Unit
+- Source
+- Dataset type
+- Observation or model classification
+- Collection date
+
+Allow users to inspect the metadata of a selected record.
+
+Do not expose unnecessary raw API payloads to normal users.
+
+## PAGE 12 — DATA INSIGHTS
+
+Generate analytical findings from actual data.
+
+Examples:
+- Selected location's warmest month in the chosen period
+- Selected location's wettest month
+- Difference between two selected periods
+- Temperature anomaly compared with a baseline
+- Locations with the highest values in the selected dataset
+- Precipitation pattern changes
+- Long-term trend per decade
+- Climate-model differences
+
+Every insight must include:
+- Analytical finding
+- Selected location or region
+- Variable
+- Time period
+- Sample size
+- Source
+- Calculation method
+
+Do not generate unsupported claims.
+
+If optional AI explanations are included, use AI only to explain already calculated results. Do not let AI invent weather conditions, projections, or climate statistics.
+
+## PAGE 13 — DATA SOURCES AND METHODOLOGY
+
+Create a complete source documentation page.
+
+For every source, show:
+- Provider
+- Dataset name
+- Data category
+- Geographic coverage
+- Temporal coverage
+- Spatial resolution
+- Temporal resolution
+- License
+- Attribution
+- API documentation
+- Last successful update
+- Data limitations
+
+Clearly explain:
+- Forecast data
+- Historical weather
+- Reanalysis
+- Climate-model data
+- Observations
+- Data cleaning
+- Aggregation
+- Anomaly calculations
+- Trend calculations
+- Missing data
+- Unit conversion
+
+## PAGE 14 — ABOUT
+
+Include:
+- Project introduction
+- Problem statement
+- Objectives
+- Technology stack
+- Data sources
+- Methodology
+- Project limitations
+- GitHub repository
+- Portfolio description
+- Developer information section
+
+Present the application as a professional Data Analytics and Climate Intelligence portfolio project.
+
+---
+
+# 7. REAL DATA SOURCES AND API INTEGRATION
+
+Use legitimate documented data sources.
+
+Verify all API parameters, terms, attribution requirements, usage limits, and access conditions before integration.
+
+Do not assume that every API is free for every type of use.
+
+## SOURCE 1 — OPEN-METEO
+
+Main website:
+https://open-meteo.com/
+
+Documentation:
+https://open-meteo.com/en/docs
+
+This should be the primary source for the first working version.
+
+### A. Forecast API
+
+Documentation:
+https://open-meteo.com/en/docs
+
+Use for:
+- Current weather
+- Hourly forecast
+- Daily forecast
+- Temperature
+- Precipitation
+- Humidity
+- Wind
+- Cloud cover
+- UV index
+- Sunrise and sunset
+
+Endpoint:
+https://api.open-meteo.com/v1/forecast
+
+### B. Historical Weather API
+
+Documentation:
+https://open-meteo.com/en/docs/historical-weather-api
+
+Use for:
+- Historical weather
+- Historical temperature
+- Historical precipitation
+- Historical wind
+- Humidity
+- Reanalysis-based historical analysis
+
+Endpoint:
+https://archive-api.open-meteo.com/v1/archive
+
+Historical data includes ERA5 and ERA5-Land products, with different starting periods and resolutions.
+
+Choose a consistent dataset for long-term comparisons.
+
+### C. Climate API
+
+Documentation:
+https://open-meteo.com/en/docs/climate-api
+
+Use for:
+- Climate-model projections
+- Long-term temperature projections
+- Precipitation projections
+- Climate-model comparisons
+- Climate scenario analysis
+
+Endpoint:
+https://climate-api.open-meteo.com/v1/climate
+
+Verify supported models, variables, time periods, and scenarios.
+
+### D. Geocoding API
+
+Documentation:
+https://open-meteo.com/en/docs/geocoding-api
+
+Endpoint:
+https://geocoding-api.open-meteo.com/v1/search
+
+Use for:
+- City search
+- Country search
+- Location coordinates
+- Timezone information
+- Location suggestions
+
+### Important Open-Meteo Conditions
+
+The free hosted API is intended for non-commercial use and has a documented daily request limit. Verify current terms and limits before using it.
+
+The data is licensed under CC BY 4.0, with attribution requirements.
+
+For a personal educational portfolio, verify that the intended use qualifies under the current non-commercial terms.
+
+Do not treat the free API as unlimited commercial infrastructure.
+
+## SOURCE 2 — NASA POWER
+
+Website:
+https://power.larc.nasa.gov/
+
+Documentation:
+https://power.larc.nasa.gov/docs/
+
+Daily API:
+https://power.larc.nasa.gov/docs/services/api/temporal/daily/
+
+Use for:
+- Daily meteorological data
+- Solar radiation
+- Temperature parameters
+- Precipitation
+- Humidity-related variables where available
+- Long-term environmental analysis
+
+NASA POWER is a useful complementary source for meteorological and solar data.
+
+Verify available parameters, temporal coverage, units, and spatial resolution.
+
+Do not assume all variables have identical geographic or temporal coverage.
+
+## SOURCE 3 — WORLD BANK CLIMATE CHANGE KNOWLEDGE PORTAL
+
+Website:
+https://climateknowledgeportal.worldbank.org/
+
+Download and API information:
+https://climateknowledgeportal.worldbank.org/download-data
+
+Use for:
+- Historical climatology
+- Climate projections
+- Country-level information
+- Climate-model data
+- Temperature and precipitation indicators
+- Climate scenarios
+
+Verify the data catalog structure and supported API requests.
+
+Store model, scenario, period, unit, and aggregation metadata.
+
+## SOURCE 4 — COPERNICUS CLIMATE DATA STORE
+
+Website:
+https://cds.climate.copernicus.eu/
+
+API documentation:
+https://cds.climate.copernicus.eu/en/how-to-api
+
+Potential datasets:
+- ERA5 reanalysis
+- ERA5-Land
+- Climate datasets
+- Climate projections where available
+
+This source may require account registration and API configuration.
+
+Use it as an advanced or optional integration, not as a mandatory dependency for the initial working application.
+
+Verify dataset licenses and access conditions before downloading.
+
+## SOURCE 5 — NOAA CLIMATE DATA ONLINE
+
+Website:
+https://www.ncei.noaa.gov/cdo-web/
+
+API documentation:
+https://www.ncei.noaa.gov/cdo-web/webservices/v2
+
+Use for:
+- Historical weather-station observations
+- Temperature records
+- Precipitation observations
+- Station-based climate information
+- Quality-controlled datasets where available
+
+Check whether an API token is required.
+
+Keep the token on the server.
+
+Clearly identify station observations and station coverage limitations.
+
+## SOURCE 6 — OPTIONAL ADDITIONAL WEATHER PROVIDERS
+
+OpenWeather:
+https://openweathermap.org/api
+
+Use only if a specific feature requires it and its current free access, API terms, and limits are suitable.
+
+Do not make a paid API a mandatory dependency.
+
+## SOURCE PRIORITY
+
+Use this implementation order:
+
+1. Open-Meteo Forecast API
+2. Open-Meteo Geocoding API
+3. Open-Meteo Historical Weather API
+4. Open-Meteo Climate API
+5. NASA POWER
+6. World Bank Climate Change Knowledge Portal
+7. NOAA Climate Data Online
+8. Copernicus Climate Data Store as an optional advanced integration
+
+Build the initial application around the sources that can be accessed reliably without credentials.
+
+Add other sources only after verifying that they work.
+
+---
+
+# 8. DATA ARCHITECTURE AND DATABASE
+
+Create a normalized and maintainable database.
+
+## Table 1 — locations
+
+Fields:
+- id
+- location_name
+- city
+- region
+- country_name
+- country_code
+- latitude
+- longitude
+- timezone
+- elevation
+- created_at
+
+## Table 2 — weather_records
+
+Fields:
+- id
+- location_id
+- source_id
+- dataset_type
+- timestamp
+- temperature
+- apparent_temperature
+- temperature_max
+- temperature_min
+- humidity
+- precipitation
+- wind_speed
+- wind_direction
+- wind_gusts
+- pressure
+- cloud_cover
+- uv_index
+- visibility
+- unit_metadata
+- collected_at
+
+## Table 3 — climate_records
+
+Fields:
+- id
+- location_id
+- source_id
+- dataset_name
+- model_name
+- scenario
+- variable
+- year
+- month
+- value
+- unit
+- reference_period
+- temporal_resolution
+- spatial_resolution
+- data_category
+- collected_at
+
+## Table 4 — data_sources
+
+Fields:
+- id
+- source_name
+- provider
+- source_type
+- api_url
+- documentation_url
+- license_url
+- attribution_text
+- enabled
+- last_sync_at
+
+## Table 5 — sync_logs
+
+Fields:
+- id
+- source_id
+- started_at
+- completed_at
+- records_received
+- records_inserted
+- records_updated
+- records_rejected
+- status
+- error_message
+
+## Table 6 — saved_locations
+
+Only if user authentication is implemented:
+- id
+- user_id
+- location_id
+- created_at
+
+## Table 7 — user_preferences
+
+Only if authentication is implemented:
+- id
+- user_id
+- temperature_unit
+- wind_speed_unit
+- precipitation_unit
+- theme
+- created_at
+- updated_at
+
+Use foreign keys, unique constraints, indexes, and appropriate nullable fields.
+
+Do not create unnecessary database records for every live API response if caching is more suitable.
+
+For frequently changing current weather, use an appropriate cache with a clear expiry policy.
+
+For historical datasets, use database storage or structured data storage where it is justified.
+
+Keep timestamps in UTC internally and convert them for display using the location's timezone.
+
+---
+
+# 9. DATA PROCESSING AND VALIDATION
+
+Implement a proper data pipeline.
+
+Required operations:
+
+1. Fetch source data.
+2. Validate API responses.
+3. Normalize field names.
+4. Normalize timestamps.
+5. Validate coordinates.
+6. Validate units.
+7. Handle missing values.
+8. Detect duplicates.
+9. Store source metadata.
+10. Store collection timestamps.
+11. Log errors.
+12. Make cleaned data available to analytics.
+
+## Data Quality Rules
+
+- Never replace missing values with fabricated numbers.
+- Do not treat zero precipitation as missing.
+- Do not mix Celsius and Fahrenheit.
+- Do not mix km/h, mph, and m/s without conversion.
+- Do not mix millimeters and inches without conversion.
+- Preserve original values where practical.
+- Validate date ranges.
+- Check for impossible or suspicious values.
+- Retain source information.
+- Record the processing method.
+- Keep source and collection timestamps separate.
+
+Use a documented quality-control process.
+
+---
+
+# 10. ANALYTICS AND CALCULATIONS
+
+All charts and KPIs must be based on actual retrieved or stored data.
+
+Implement the following calculations.
+
+## Average Temperature
+
+Average Temperature = Sum of Valid Temperature Values / Number of Valid Temperature Values
+
+## Temperature Anomaly
+
+Temperature Anomaly = Selected Period Temperature − Baseline Period Temperature
+
+## Total Precipitation
+
+Total Precipitation = Sum of Valid Precipitation Values
+
+## Average Wind Speed
+
+Average Wind Speed = Sum of Valid Wind Speed Values / Number of Valid Wind Speed Values
+
+## Temperature Change Per Decade
+
+Change Per Decade = Calculated Temperature Trend Per Year × 10
+
+Use a documented regression method and clearly identify the analyzed time period.
+
+## Monthly Average
+
+Group valid daily or hourly records by calendar month and calculate the mean using an appropriate aggregation method.
+
+## Annual Average
+
+Calculate annual summaries using the available valid observations and an explicitly documented aggregation method.
+
+## Hot-Day Frequency
+
+Count days where daily maximum temperature exceeds the selected threshold.
+
+## Heavy-Rainfall Frequency
+
+Count days where daily precipitation exceeds the selected threshold.
+
+## Data Coverage
+
+Calculate the percentage of expected time periods with valid data where the expected sampling frequency is known.
+
+Do not compare metrics calculated using different coverage or aggregation methods without warning users.
+
+---
+
+# 11. INTERACTIVE FEATURES
+
+Every visible control must work.
+
+Implement:
+
+- Location search
+- Search suggestions
+- Location selection
+- Country selection
+- Date-range filters
+- Variable selection
+- Dataset selection
+- Time-resolution selection
+- Climate scenario selection
+- Climate model selection
+- Unit conversion
+- Chart interactions
+- Map layer selection
+- Data table sorting
+- Pagination
+- CSV export
+- Excel export
+- Favorite locations
+- Reset filters
+- Theme switching
+- Loading indicators
+- Error states
+- Retry controls
+
+All filters must update the correct data and visualizations.
+
+Do not use decorative controls that do nothing.
+
+---
+
+# 12. MAP IMPLEMENTATION REQUIREMENTS
+
+Build a real interactive geographic interface.
+
+Preferred:
+- MapLibre GL JS
+- React Leaflet
+
+Use an appropriate free or licensed basemap provider.
+
+Features:
+- Zoom
+- Pan
+- Markers
+- Selected-location popup
+- Weather layer selection
+- Legend
+- Country/location search
+- Map-to-detail navigation
+
+For continuous spatial visualization:
+- Use genuine gridded weather or climate data.
+- Use valid raster or vector tiles if supported.
+- Ensure that values are geographically positioned correctly.
+- Include attribution and units.
+
+If a full global raster heatmap cannot be implemented reliably with the available free data, implement accurate point-based weather markers first and document the limitation.
+
+Do not create an artificial global heatmap from a handful of city values.
+
+---
+
+# 13. EXPORT AND DOWNLOAD FEATURES
+
+Users must be able to export data.
+
+Implement:
+- CSV export
+- Excel export
+- Historical weather data export
+- Climate data export
+- Country comparison export
+- Selected location report
+- Filtered dataset export
+
+Export should respect active filters.
+
+Include metadata where appropriate:
+- Source
+- Location
+- Time range
+- Variable
+- Unit
+- Data category
+- Download date
+
+Validate that downloaded files contain the correct records and columns.
+
+Do not provide fake download buttons.
+
+---
+
+# 14. BACKEND API REQUIREMENTS
+
+Create documented backend endpoints.
+
+Suggested routes:
+
+GET /api/locations/search
+
+GET /api/weather/current
+
+GET /api/weather/forecast
+
+GET /api/weather/historical
+
+GET /api/weather/summary
+
+GET /api/climate/historical
+
+GET /api/climate/projections
+
+GET /api/climate/trends
+
+GET /api/climate/anomalies
+
+GET /api/climate/compare
+
+GET /api/analytics/extremes
+
+GET /api/analytics/insights
+
+GET /api/data-sources
+
+GET /api/sync/status
+
+POST /api/export
+
+Add administrative synchronization endpoints only when required and properly protected.
+
+For every endpoint:
+- Validate parameters.
+- Return consistent JSON.
+- Handle errors.
+- Use appropriate status codes.
+- Protect private operations.
+- Avoid exposing API keys.
+- Document response formats.
+
+---
+
+# 15. CACHING AND API RELIABILITY
+
+Weather APIs may have usage limits and temporary failures.
+
+Implement:
+- Server-side API requests
+- Caching
+- Cache expiration
+- API timeouts
+- Retry with sensible limits
+- Rate-limit handling
+- Error logging
+- Request validation
+- Duplicate request prevention
+
+Suggested caching strategy:
+- Current weather: short cache period.
+- Forecast: cache based on provider update frequency.
+- Historical weather: longer cache.
+- Climate projections: long cache because the underlying datasets are not updated frequently.
+
+Do not repeatedly call external APIs every time a user changes a chart filter.
+
+Fetch or cache the required data and process it efficiently.
+
+Display:
+- Data source
+- Last successful update
+- Cache status where appropriate
+- Error information when a source is unavailable
+
+---
+
+# 16. OPTIONAL USER AUTHENTICATION
+
+The main weather and climate explorer should be accessible without login.
+
+Authentication may be added for:
+- Saved locations
+- Saved comparisons
+- User preferences
+- Saved climate analyses
+- User-specific dashboards
+
+Use Supabase Auth if implemented.
+
+Do not make login mandatory for public data exploration.
+
+---
+
+# 17. SECURITY REQUIREMENTS
+
+Follow secure development practices.
+
+- Keep credentials in environment variables.
+- Create `.env.example`.
+- Never commit real secrets.
+- Keep private API tokens on the server.
+- Validate all user input.
+- Use safe database queries.
+- Protect administrative endpoints.
+- Restrict file uploads.
+- Avoid unnecessary personal information.
+- Do not expose database service keys.
+- Do not expose private provider credentials in browser requests.
+
+Provide complete environment setup instructions.
+
+---
+
+# 18. PROJECT FOLDER STRUCTURE
+
+Create a clean and maintainable structure.
+
+global-weather-climate-explorer/
+│
+├── public/
+│   ├── images/
+│   └── icons/
+│
+├── src/
+│   ├── app/
+│   │   ├── page.tsx
+│   │   ├── live-weather/
+│   │   ├── forecast/
+│   │   ├── global-map/
+│   │   ├── historical-weather/
+│   │   ├── climate-trends/
+│   │   ├── climate-projections/
+│   │   ├── country-comparison/
+│   │   ├── bangladesh/
+│   │   ├── extremes/
+│   │   ├── data-explorer/
+│   │   ├── insights/
+│   │   ├── data-sources/
+│   │   ├── about/
+│   │   └── api/
+│   │
+│   ├── components/
+│   │   ├── layout/
+│   │   ├── weather/
+│   │   ├── climate/
+│   │   ├── charts/
+│   │   ├── maps/
+│   │   ├── filters/
+│   │   ├── tables/
+│   │   └── ui/
+│   │
+│   ├── lib/
+│   │   ├── api/
+│   │   ├── database/
+│   │   ├── analytics/
+│   │   ├── calculations/
+│   │   ├── validation/
+│   │   ├── caching/
+│   │   ├── export/
+│   │   └── utils/
+│   │
+│   ├── services/
+│   │   ├── open-meteo/
+│   │   ├── nasa-power/
+│   │   ├── world-bank-climate/
+│   │   ├── noaa/
+│   │   └── copernicus/
+│   │
+│   ├── hooks/
+│   ├── types/
+│   └── styles/
+│
+├── database/
+│   ├── migrations/
+│   └── seeds/
+│
+├── scripts/
+│   ├── import-data/
+│   ├── sync-data/
+│   └── validate-data/
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+│
+├── docs/
+│   ├── architecture.md
+│   ├── database-schema.md
+│   ├── api-sources.md
+│   ├── methodology.md
+│   ├── data-dictionary.md
+│   └── deployment.md
+│
+├── .env.example
+├── .gitignore
+├── README.md
+└── configuration files
+
+Adjust the structure when technically justified.
+
+Do not create empty or unnecessary files.
+
+---
+
+# 19. TESTING AND QUALITY ASSURANCE
+
+Testing is mandatory.
+
+## Unit Testing
+
+Test:
+- Temperature conversion
+- Wind conversion
+- Precipitation conversion
+- Temperature anomaly calculation
+- Monthly aggregation
+- Annual aggregation
+- Trend calculation
+- Missing-data handling
+- Date validation
+- Data-quality checks
+
+## Integration Testing
+
+Test:
+- Open-Meteo forecast integration
+- Geocoding
+- Historical weather integration
+- Climate API integration
+- NASA POWER integration if configured
+- Database connection
+- Caching
+- Backend endpoints
+- Export functions
+
+## End-to-End Testing
+
+Test:
+- Home page loads
+- Location search works
+- Current weather appears
+- Forecast charts update
+- Historical data loads
+- Climate trend calculations work
+- Map interactions work
+- Country comparison works
+- Bangladesh section works
+- Filters work
+- Unit conversion works
+- Downloads contain correct data
+- Mobile layout works
+
+## Browser Testing
+
+Use Antigravity's browser capabilities to:
+- Start the application.
+- Visit every page.
+- Test all visible controls.
+- Inspect browser console errors.
+- Inspect failed network requests.
+- Check desktop layout.
+- Check mobile layout.
+- Test the map.
+- Capture screenshots.
+- Fix visual and functional problems.
+
+Never report that testing passed unless it was actually executed.
+
+---
+
+# 20. REQUIRED DOCUMENTATION FILES
+
+Create the following documents:
+
+1. README.md
+2. PROJECT_REQUIREMENTS.md
+3. IMPLEMENTATION_PLAN.md
+4. ARCHITECTURE.md
+5. DATABASE_SCHEMA.md
+6. API_DOCUMENTATION.md
+7. DATA_SOURCES.md
+8. DATA_METHODOLOGY.md
+9. DATA_DICTIONARY.md
+10. SETUP_GUIDE.md
+11. TESTING_REPORT.md
+12. DEPLOYMENT_GUIDE.md
+13. PROJECT_LIMITATIONS.md
+
+README.md must contain:
+- Project overview
+- Problem statement
+- Objectives
+- Features
+- Technology stack
+- Application screenshots
+- Data sources
+- Architecture
+- Database design
+- Setup instructions
+- Environment configuration
+- Development commands
+- Testing instructions
+- Deployment instructions
+- Limitations
+- Future improvements
+
+Documentation must match the actual implementation.
+
+Do not claim that an API, feature, or test works unless it has been verified.
+
+---
+
+# 21. DEPLOYMENT
+
+Prepare the application for deployment.
+
+Preferred:
+- Vercel
+- Supabase
+- GitHub
+
+Requirements:
+- Production build passes.
+- Environment variables are documented.
+- Database migrations are prepared.
+- No credentials are exposed.
+- API failures are handled.
+- Main pages work.
+- Mobile responsiveness works.
+- Deployment steps are documented.
+
+Check current provider free-tier limits.
+
+If deployment credentials are unavailable, prepare deployment configuration and provide instructions. Do not claim deployment has succeeded without verification.
+
+---
+
+# 22. DEVELOPMENT PHASES
+
+Develop the application in the following order.
+
+## PHASE 1 — Project Foundation
+
+- Inspect workspace.
+- Create Next.js project.
+- Configure TypeScript.
+- Configure Tailwind.
+- Install dependencies.
+- Create project structure.
+- Configure linting and formatting.
+- Create initial documentation.
+- Verify the application runs.
+
+Deliverable: Working project foundation.
+
+## PHASE 2 — UI/UX and Navigation
+
+- Create sidebar.
+- Create top navigation.
+- Create all main pages.
+- Build reusable components.
+- Implement responsive design.
+- Implement theme switching.
+- Create chart and map layouts.
+
+Deliverable: Complete navigable interface.
+
+## PHASE 3 — API Integration
+
+- Integrate location search.
+- Integrate current weather.
+- Integrate forecast.
+- Integrate historical weather.
+- Integrate climate data.
+- Add source metadata.
+- Handle errors and rate limits.
+
+Deliverable: Real weather and climate data accessible through the backend.
+
+## PHASE 4 — Database and Data Engineering
+
+- Configure database.
+- Create schema.
+- Create migrations.
+- Implement validation.
+- Implement normalization.
+- Implement storage where appropriate.
+- Implement caching.
+- Implement synchronization logs.
+
+Deliverable: Working data layer.
+
+## PHASE 5 — Analytics Engine
+
+- Temperature summaries.
+- Precipitation summaries.
+- Historical trends.
+- Climate anomalies.
+- Decadal comparisons.
+- Country comparisons.
+- Extreme-weather indicators.
+- Climate projections.
+- Data coverage calculations.
+
+Deliverable: Tested analytics engine.
+
+## PHASE 6 — Interactive Pages
+
+- Connect all charts.
+- Connect map layers.
+- Implement search.
+- Implement filters.
+- Implement sorting.
+- Implement pagination.
+- Implement unit conversion.
+- Implement downloads.
+- Implement loading and error states.
+
+Deliverable: Fully interactive application.
+
+## PHASE 7 — Bangladesh and Advanced Features
+
+- Dedicated Bangladesh dashboard.
+- City comparisons.
+- Advanced climate insights.
+- Additional verified data sources.
+- Optional user authentication.
+- Saved locations.
+- Performance improvements.
+
+Deliverable: Complete application feature set.
+
+## PHASE 8 — Testing and Debugging
+
+- Run unit tests.
+- Run integration tests.
+- Run production build.
+- Run browser tests.
+- Check all controls.
+- Check mobile responsiveness.
+- Fix console errors.
+- Fix network errors.
+- Check API limits.
+- Verify data calculations.
+
+Deliverable: Tested application.
+
+## PHASE 9 — Final Delivery
+
+- Complete README.
+- Complete documentation.
+- Prepare GitHub repository.
+- Prepare deployment.
+- Capture screenshots.
+- Create final testing report.
+- List completed features.
+- List limitations honestly.
+
+Deliverable: Portfolio-ready project.
+
+---
+
+# 23. STRICT RULES FOR THE ANTIGRAVITY AGENT
+
+1. Never create fake weather data.
+2. Never fabricate forecasts.
+3. Never invent climate projections.
+4. Never use random values as actual measurements.
+5. Never confuse weather and climate.
+6. Never mix observed, reanalysis, forecast, and projection data without clear labels.
+7. Never use a climate model projection as a real-time forecast.
+8. Never show a fabricated global average.
+9. Never silently replace missing data.
+10. Never ignore source attribution.
+11. Never expose API credentials.
+12. Never create non-functional buttons.
+13. Never create a static-only dashboard.
+14. Never ignore mobile responsiveness.
+15. Never claim testing succeeded without running it.
+16. Never make unsupported scientific claims.
+17. Never treat a selected city value as a national average.
+18. Never compare incompatible periods or units.
+19. Never use an external mapping service without checking its usage terms.
+20. Keep the application organized and maintainable.
+
+If a source is unavailable:
+- Show an appropriate error.
+- Keep other features operational.
+- Explain the limitation.
+- Use an approved alternative when possible.
+
+If an API requires credentials:
+- Create the integration.
+- Document the required variable.
+- Provide setup instructions.
+- Do not invent credentials.
+
+---
+
+# 24. FINAL ACCEPTANCE CRITERIA
+
+The application is complete only when these requirements have been verified.
+
+## Application
+
+- [ ] All main pages are implemented.
+- [ ] Navigation works.
+- [ ] Desktop layout works.
+- [ ] Mobile layout works.
+- [ ] Theme switching works if included.
+- [ ] No major page is only a placeholder.
+
+## Weather
+
+- [ ] Location search works.
+- [ ] Current weather loads from a real source.
+- [ ] Hourly forecast works.
+- [ ] Daily forecast works.
+- [ ] Unit conversion works.
+- [ ] Data update time is displayed.
+
+## Historical and Climate Data
+
+- [ ] Historical weather data loads.
+- [ ] Climate data loads where available.
+- [ ] Historical analysis works.
+- [ ] Climate anomalies are calculated correctly.
+- [ ] Long-term trends are calculated correctly.
+- [ ] Projections are labeled correctly.
+- [ ] Sources and limitations are documented.
+
+## Interactive Features
+
+- [ ] Map works.
+- [ ] Search works.
+- [ ] Filters work.
+- [ ] Charts update correctly.
+- [ ] Country comparison works.
+- [ ] Bangladesh analysis works.
+- [ ] Data explorer works.
+- [ ] CSV export works.
+- [ ] Excel export works where implemented.
+
+## Quality
+
+- [ ] Production build passes.
+- [ ] Automated tests pass.
+- [ ] Browser testing is complete.
+- [ ] No critical console errors remain.
+- [ ] API failures are handled.
+- [ ] No secrets are exposed.
+- [ ] Documentation is complete.
+- [ ] GitHub setup is ready.
+- [ ] Deployment instructions are complete.
+
+---
+
+# 25. FIRST COMMAND TO EXECUTE
+
+Start by acting as the lead architect and developer for this project.
+
+Read this complete specification.
+
+First inspect the workspace and create:
+
+1. PROJECT_REQUIREMENTS.md
+2. IMPLEMENTATION_PLAN.md
+3. ARCHITECTURE.md
+4. DATABASE_SCHEMA.md
+5. DATA_SOURCES.md
+6. DATA_METHODOLOGY.md
+
+Verify every data source, its API endpoints, data availability, licensing, attribution requirements, and current access limits.
+
+Decide which integrations can work without API credentials and which require registration.
+
+Use Open-Meteo as the primary initial weather and historical data source. Use its Climate API for model-based climate exploration where supported. Add NASA POWER and World Bank climate data as complementary sources. Treat NOAA and Copernicus as optional integrations requiring additional configuration when necessary.
+
+Then begin Phase 1.
+
+Do not stop after creating the documents. Continue with implementation, testing, and debugging.
+
+At the end of each phase:
+- Run the relevant checks.
+- Fix detected problems.
+- Update documentation.
+- Report completed features.
+- Report incomplete features.
+- Continue to the next phase when acceptance checks pass.
+
+Ask me only when credentials, permissions, or a genuinely important product decision are required.
+
+**FINAL GOAL:** Deliver a complete, professional, fully interactive Global Weather & Climate Data Explorer with reliable real-world data, historical weather analytics, climate analysis, interactive maps, working visualizations, downloadable datasets, accurate scientific labeling, and a GitHub-ready codebase suitable for a Data Analyst portfolio.
