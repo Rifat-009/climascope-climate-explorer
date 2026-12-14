@@ -11,6 +11,7 @@ import { fetchExplorerRecords } from '../lib/api/client';
 import type { DataExplorerRecord } from '../types/climate';
 
 export function DataExplorerPage() {
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [country, setCountry] = useState('all');
   const [variable, setVariable] = useState('all');
@@ -22,6 +23,14 @@ export function DataExplorerPage() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const pageSize = 25;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const [selectedRecord, setSelectedRecord] = useState<DataExplorerRecord | null>(null);
   const [data, setData] = useState<{
@@ -80,6 +89,7 @@ export function DataExplorerPage() {
   };
 
   const resetFilters = () => {
+    setSearchInput('');
     setSearch('');
     setCountry('all');
     setVariable('all');
@@ -114,10 +124,10 @@ export function DataExplorerPage() {
     <div className="space-y-6">
       <PageHeader
         title="Weather & Climate Data Explorer"
-        subtitle="Inspect normalized meteorological and climate records stored in the local SQLite analytical repository from your active API queries. Filter, sort, inspect record provenance, and export."
+        subtitle="Inspect normalized meteorological and climate records collected from your active API queries. Filter, sort, inspect record provenance, and export."
         meta={[
           data ? `${data.total.toLocaleString()} indexed records` : 'Loading repository…',
-          'Normalized SQLite Store',
+          'Normalized Analytical Store',
         ]}
         actions={
           <ExportButtons
@@ -144,11 +154,8 @@ export function DataExplorerPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
             <input
               type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Filter location, country, variable…"
               aria-label="Filter explorer records"
               className="w-full h-9 pl-9 pr-3 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md"
@@ -252,10 +259,10 @@ export function DataExplorerPage() {
         </div>
       </div>
 
-      {loading && <LoadingGrid cards={4} showChart={false} />}
+      {loading && !data && <LoadingGrid cards={4} showChart={false} />}
       {!loading && error && <ErrorState message={error} onRetry={load} />}
 
-      {!loading && !error && data && (
+      {!error && data && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <SectionPanel
             className={selectedRecord ? 'lg:col-span-8' : 'lg:col-span-12'}

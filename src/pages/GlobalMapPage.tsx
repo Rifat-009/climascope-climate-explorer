@@ -70,11 +70,11 @@ export function GlobalMapPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchGlobalMap();
+      const res = await fetchGlobalMap(forceRefresh);
       setData(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load global weather map');
@@ -270,7 +270,7 @@ export function GlobalMapPage() {
           <>
             <button
               type="button"
-              onClick={load}
+              onClick={() => load(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -434,7 +434,7 @@ export function GlobalMapPage() {
       </div>
 
       {loading && <LoadingGrid cards={4} showChart />}
-      {!loading && error && <ErrorState message={error} onRetry={load} />}
+      {!loading && error && <ErrorState message={error} onRetry={() => load(true)} />}
 
       {!loading && !error && data && (
         <>

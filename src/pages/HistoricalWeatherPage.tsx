@@ -215,7 +215,12 @@ export function HistoricalWeatherPage() {
               type="date"
               value={startDate}
               max={endDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (!next) return;
+                setStartDate(next);
+                if (next > endDate) setEndDate(next);
+              }}
               className="h-9 px-2.5 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md"
             />
           </div>
@@ -229,7 +234,12 @@ export function HistoricalWeatherPage() {
               type="date"
               value={endDate}
               min={startDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (!next) return;
+                setEndDate(next);
+                if (next < startDate) setStartDate(next);
+              }}
               className="h-9 px-2.5 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md"
             />
           </div>

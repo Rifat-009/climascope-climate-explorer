@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import {
   calculateAnnualAggregation,
   calculateDecadalComparison,
@@ -51,20 +50,71 @@ const TTL_HISTORICAL = 3_600_000; // 1 hr in browser memory
 const TTL_CLIMATE = 6 * 3_600_000; // 6 hr in browser memory
 const TTL_GEOCODING = 6 * 3_600_000;
 
+const SESSION_CACHE_PREFIX = 'climascope_cache_v2:';
+const MAX_SESSION_ENTRY_BYTES = 160_000;
+
 interface MemCacheEntry {
   data: unknown;
   fetchedAt: string;
   expiresAt: number;
 }
 
+interface Era5CacheEntry {
+  startDate: string;
+  endDate: string;
+  daily: HistoricalDailyRecord[];
+  fetchedAt: string;
+  expiresAt: number;
+}
+
 const memoryCache = new Map<string, MemCacheEntry>();
+const era5RangeCache = new Map<string, Era5CacheEntry[]>();
+const nasaRangeCache = new Map<string, Era5CacheEntry[]>();
 const inFlight = new Map<string, Promise<{ data: unknown; fetchedAt: string; cacheStatus: 'LIVE' | 'CACHE_HIT' }>>();
 const hostLastCall = new Map<string, number>();
+let era5RateLimitedUntil = 0;
+
+class RateLimitError extends Error {
+  constructor(
+    message: string,
+    public readonly isDaily: boolean
+  ) {
+    super(message);
+    this.name = 'RateLimitError';
+  }
+}
 
 const SAVED_LOCATIONS_KEY = 'climascope_static_saved_locations_v1';
 const explorerStore = new Map<string, DataExplorerRecord>();
 const syncLogs: SyncLogEntry[] = [];
 let syncLogSeq = 1;
+
+function readSessionCache(cacheKey: string): MemCacheEntry | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_CACHE_PREFIX + cacheKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as MemCacheEntry;
+    if (!parsed || typeof parsed.expiresAt !== 'number' || parsed.expiresAt <= Date.now()) {
+      sessionStorage.removeItem(SESSION_CACHE_PREFIX + cacheKey);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache(cacheKey: string, entry: MemCacheEntry): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    const serialized = JSON.stringify(entry);
+    if (serialized.length > MAX_SESSION_ENTRY_BYTES) return;
+    sessionStorage.setItem(SESSION_CACHE_PREFIX + cacheKey, serialized);
+  } catch {
+    // Ignore quota or privacy-mode storage errors
+  }
+}
 
 const STATIC_SOURCES: DataSourceInfo[] = [
   {
@@ -218,15 +268,30 @@ async function fetchDirectJson<T>(opts: {
   sourceId: string;
   ttlMs: number;
   countRecords?: (d: T) => number;
+  persistSession?: boolean;
+  forceRefresh?: boolean;
 }): Promise<{ data: T; fetchedAt: string; cacheStatus: 'LIVE' | 'CACHE_HIT' }> {
   const now = Date.now();
-  const cached = memoryCache.get(opts.cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return {
-      data: cached.data as T,
-      fetchedAt: cached.fetchedAt,
-      cacheStatus: 'CACHE_HIT',
-    };
+  if (!opts.forceRefresh) {
+    const cached = memoryCache.get(opts.cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return {
+        data: cached.data as T,
+        fetchedAt: cached.fetchedAt,
+        cacheStatus: 'CACHE_HIT',
+      };
+    }
+    if (opts.persistSession) {
+      const sessionCached = readSessionCache(opts.cacheKey);
+      if (sessionCached) {
+        memoryCache.set(opts.cacheKey, sessionCached);
+        return {
+          data: sessionCached.data as T,
+          fetchedAt: sessionCached.fetchedAt,
+          cacheStatus: 'CACHE_HIT',
+        };
+      }
+    }
   }
 
   const pending = inFlight.get(opts.cacheKey);
@@ -237,20 +302,38 @@ async function fetchDirectJson<T>(opts: {
   const task = (async () => {
     const startedAt = new Date().toISOString();
     const host = new URL(opts.url).hostname;
+    const minSpacingMs = host.includes('archive-api.open-meteo.com') ? 380 : 180;
     const last = hostLastCall.get(host) ?? 0;
-    const wait = Math.max(0, 180 - (Date.now() - last));
+    const wait = Math.max(0, minSpacingMs - (Date.now() - last));
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     hostLastCall.set(host, Date.now());
 
     let lastErr: Error | null = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const maxAttempts = 3;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         const res = await fetch(opts.url);
-        if (res.status === 429 || res.status >= 500) {
+        if (res.status === 429) {
+          const bodyText = await res.text().catch(() => '');
+          const isDaily = /daily/i.test(bodyText);
+          if (isDaily) {
+            throw new RateLimitError('Upstream daily API rate limit reached (HTTP 429)', true);
+          }
           const retryAfter = Number(res.headers.get('retry-after'));
-          const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * (attempt + 1);
-          if (attempt < 2) {
+          const delayMs =
+            Number.isFinite(retryAfter) && retryAfter > 0
+              ? Math.min(retryAfter * 1000, 8_000)
+              : 1400 * (attempt + 1);
+          if (attempt < maxAttempts - 1) {
             await new Promise((r) => setTimeout(r, delayMs));
+            hostLastCall.set(host, Date.now());
+            continue;
+          }
+          throw new RateLimitError('Upstream API returned HTTP 429', false);
+        }
+        if (res.status >= 500) {
+          if (attempt < maxAttempts - 1) {
+            await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
             continue;
           }
           throw new Error(`Upstream API returned HTTP ${res.status}`);
@@ -260,11 +343,15 @@ async function fetchDirectJson<T>(opts: {
         }
         const json = (await res.json()) as T;
         const fetchedAt = new Date().toISOString();
-        memoryCache.set(opts.cacheKey, {
+        const entry: MemCacheEntry = {
           data: json,
           fetchedAt,
           expiresAt: Date.now() + opts.ttlMs,
-        });
+        };
+        memoryCache.set(opts.cacheKey, entry);
+        if (opts.persistSession) {
+          writeSessionCache(opts.cacheKey, entry);
+        }
         recordSyncLog({
           sourceId: opts.sourceId,
           endpoint: opts.url.split('?')[0],
@@ -276,9 +363,13 @@ async function fetchDirectJson<T>(opts: {
         });
         return { data: json, fetchedAt, cacheStatus: 'LIVE' as const };
       } catch (err) {
+        if (err instanceof RateLimitError) {
+          lastErr = err;
+          break;
+        }
         lastErr = err instanceof Error ? err : new Error(String(err));
-        if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
         }
       }
     }
@@ -344,6 +435,7 @@ export async function searchLocationsStatic(query: string, count = 8): Promise<L
     sourceId: 'open-meteo-geocoding',
     ttlMs: TTL_GEOCODING,
     countRecords: (d) => d.results?.length ?? 0,
+    persistSession: true,
   });
 
   if (!Array.isArray(data.results)) return [];
@@ -430,20 +522,45 @@ export async function getWeatherForecastStatic(
     timezone: 'auto',
   });
 
-  const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
-  const { data, fetchedAt, cacheStatus } = await fetchDirectJson<RawOpenMeteoForecast>({
-    url,
-    cacheKey: `forecast:${coordKey(location.latitude, location.longitude)}:${days}`,
-    sourceId: 'open-meteo-forecast',
-    ttlMs: TTL_CURRENT,
-    countRecords: (d) => (d.hourly?.time?.length ?? 0) + (d.daily?.time?.length ?? 0),
-  });
+  const cKey = coordKey(location.latitude, location.longitude);
+  let data: RawOpenMeteoForecast | null = null;
+  let fetchedAt = '';
+  let cacheStatus: 'LIVE' | 'CACHE_HIT' = 'LIVE';
+
+  // Reuse any cached forecast for the same coordinates with equal or longer horizon
+  for (const candidateDays of [days, 7, 14, 16]) {
+    if (candidateDays < days) continue;
+    const key = `forecast:${cKey}:${candidateDays}`;
+    const mem = memoryCache.get(key) ?? readSessionCache(key);
+    if (mem && mem.expiresAt > Date.now()) {
+      memoryCache.set(key, mem);
+      data = mem.data as RawOpenMeteoForecast;
+      fetchedAt = mem.fetchedAt;
+      cacheStatus = 'CACHE_HIT';
+      break;
+    }
+  }
+
+  if (!data) {
+    const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+    const res = await fetchDirectJson<RawOpenMeteoForecast>({
+      url,
+      cacheKey: `forecast:${cKey}:${days}`,
+      sourceId: 'open-meteo-forecast',
+      ttlMs: TTL_CURRENT,
+      countRecords: (d) => (d.hourly?.time?.length ?? 0) + (d.daily?.time?.length ?? 0),
+      persistSession: true,
+    });
+    data = res.data;
+    fetchedAt = res.fetchedAt;
+    cacheStatus = res.cacheStatus;
+  }
 
   const c = data.current ?? {};
   const h = data.hourly ?? {};
   const d = data.daily ?? {};
 
-  const hourlyTimes = (h.time ?? []) as string[];
+  const hourlyTimes = ((h.time ?? []) as string[]).slice(0, days * 24);
   const hourly = hourlyTimes.map((t, idx) => ({
     time: t,
     temperature: sanitizeMeteorologicalValue(h.temperature_2m?.[idx], -95, 65),
@@ -460,7 +577,7 @@ export async function getWeatherForecastStatic(
     weatherCode: isValidNumber(h.weather_code?.[idx]) ? Number(h.weather_code?.[idx]) : null,
   }));
 
-  const dailyTimes = (d.time ?? []) as string[];
+  const dailyTimes = ((d.time ?? []) as string[]).slice(0, days);
   const daily = dailyTimes.map((dateStr, idx) => ({
     date: dateStr,
     weatherCode: isValidNumber(d.weather_code?.[idx]) ? Number(d.weather_code?.[idx]) : null,
@@ -566,7 +683,8 @@ export async function getWeatherForecastStatic(
 
 export async function getBatchCurrentWeatherStatic(
   cities: typeof GLOBAL_MONITORING_CITIES = GLOBAL_MONITORING_CITIES,
-  cacheTag = 'global-41-cities'
+  cacheTag = 'global-41-cities',
+  forceRefresh = false
 ): Promise<{ points: GlobalMapPoint[]; attribution: SourceAttribution }> {
   const lats = cities.map((c) => c.latitude.toFixed(4)).join(',');
   const lons = cities.map((c) => c.longitude.toFixed(4)).join(',');
@@ -595,6 +713,8 @@ export async function getBatchCurrentWeatherStatic(
     sourceId: 'open-meteo-forecast',
     ttlMs: TTL_CURRENT,
     countRecords: (d) => (Array.isArray(d) ? d.length : 1),
+    persistSession: true,
+    forceRefresh,
   });
 
   const list = Array.isArray(data) ? data : [data];
@@ -705,6 +825,7 @@ export async function getPointCurrentWeatherStatic(params: {
     sourceId: 'open-meteo-forecast',
     ttlMs: TTL_CURRENT,
     countRecords: () => 1,
+    persistSession: true,
   });
 
   const c = data.current ?? {};
@@ -785,90 +906,203 @@ interface RawNasaPowerDaily {
   };
 }
 
-export async function getHistoricalWeatherStatic(params: {
-  location: LocationInfo;
+function storeRangeCache(
+  cache: Map<string, Era5CacheEntry[]>,
+  key: string,
+  entry: Era5CacheEntry
+): void {
+  const now = Date.now();
+  const existing = (cache.get(key) ?? []).filter(
+    (e) => e.expiresAt > now && !(entry.startDate <= e.startDate && entry.endDate >= e.endDate)
+  );
+  existing.push(entry);
+  cache.set(key, existing.slice(-4));
+  if (cache.size > 10) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey) cache.delete(oldestKey);
+  }
+}
+
+function lookupRangeCache(
+  cache: Map<string, Era5CacheEntry[]>,
+  key: string,
+  startDate: string,
+  endDate: string
+): { daily: HistoricalDailyRecord[]; fetchedAt: string; cacheStatus: 'CACHE_HIT' } | null {
+  const now = Date.now();
+  const entries = (cache.get(key) ?? []).filter((e) => e.expiresAt > now);
+  if (entries.length === 0) return null;
+  cache.set(key, entries);
+  const covering = entries.find((e) => e.startDate <= startDate && e.endDate >= endDate);
+  if (!covering) return null;
+  return {
+    daily: covering.daily.filter((row) => row.date >= startDate && row.date <= endDate),
+    fetchedAt: covering.fetchedAt,
+    cacheStatus: 'CACHE_HIT',
+  };
+}
+
+function buildNasaAttribution(
+  fetchedAt: string,
+  cacheStatus: 'LIVE' | 'CACHE_HIT',
+  fallbackNote = false
+): SourceAttribution {
+  return {
+    sourceId: 'nasa-power',
+    sourceName: fallbackNote
+      ? 'NASA POWER Daily Point API (Automatic Fallback)'
+      : 'NASA POWER Daily Point API',
+    provider: 'NASA Langley Research Center (MERRA-2 & CERES)',
+    datasetName: fallbackNote
+      ? 'POWER MERRA-2 / CERES Daily (served while Open-Meteo ERA5 archive quota is temporarily busy)'
+      : 'POWER Renewable Energy Community Daily',
+    dataCategory: 'Satellite / Assimilation',
+    spatialResolution: '0.5° × 0.625° (~55 km)',
+    temporalResolution: 'Daily (1981–Present)',
+    license: 'Public Domain (NASA Open Data)',
+    attributionText: 'Data obtained from NASA Langley Research Center POWER Project',
+    documentationUrl: 'https://power.larc.nasa.gov/docs/services/api/temporal/daily/',
+    fetchedAt,
+    cacheStatus,
+  };
+}
+
+function buildEra5Attribution(
+  fetchedAt: string,
+  cacheStatus: 'LIVE' | 'CACHE_HIT',
+  temporalResolution = 'Daily'
+): SourceAttribution {
+  return {
+    sourceId: 'open-meteo-historical',
+    sourceName: 'Open-Meteo Historical Weather API (ERA5)',
+    provider: 'Open-Meteo / Copernicus ECMWF ERA5 & ERA5-Land',
+    datasetName: 'ERA5 / ERA5-Land Seamless Reanalysis',
+    dataCategory: 'Historical Reanalysis',
+    spatialResolution: '9–25 km gridded reanalysis',
+    temporalResolution,
+    license: 'CC BY 4.0',
+    attributionText: 'Contains modified Copernicus Climate Change Service ERA5 information via Open-Meteo.com',
+    documentationUrl: 'https://open-meteo.com/en/docs/historical-weather-api',
+    fetchedAt,
+    cacheStatus,
+  };
+}
+
+async function fetchNasaPowerDailySeries(
+  location: LocationInfo,
+  startDate: string,
+  endDate: string,
+  ttlMs: number
+): Promise<{
+  daily: HistoricalDailyRecord[];
   startDate: string;
   endDate: string;
-  source: 'open-meteo-era5' | 'nasa-power';
-}): Promise<HistoricalAnalysisPayload> {
-  const { location, startDate, endDate, source } = params;
-  const maxArchiveDate = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
-  const clampedEndDate = endDate > maxArchiveDate ? maxArchiveDate : endDate;
-  const clampedStartDate = startDate < '1940-01-01' ? '1940-01-01' : startDate > clampedEndDate ? clampedEndDate : startDate;
+  fetchedAt: string;
+  cacheStatus: 'LIVE' | 'CACHE_HIT';
+}> {
+  const clampedStart = startDate < '1981-01-01' ? '1981-01-01' : startDate > endDate ? endDate : startDate;
+  const key = coordKey(location.latitude, location.longitude);
+  const hit = lookupRangeCache(nasaRangeCache, key, clampedStart, endDate);
+  if (hit) {
+    return { ...hit, startDate: clampedStart, endDate };
+  }
 
-  if (source === 'nasa-power') {
-    const clampedStart = clampedStartDate < '1981-01-01' ? '1981-01-01' : clampedStartDate;
-    const startCompact = clampedStart.replace(/-/g, '');
-    const endCompact = clampedEndDate.replace(/-/g, '');
-    const query = new URLSearchParams({
-      parameters: 'T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,ALLSKY_SFC_SW_DWN,RH2M,WS2M,PS',
-      community: 'RE',
-      longitude: location.longitude.toFixed(4),
-      latitude: location.latitude.toFixed(4),
-      start: startCompact,
-      end: endCompact,
-      format: 'JSON',
-    });
-    const url = `https://power.larc.nasa.gov/api/temporal/daily/point?${query.toString()}`;
-    const { data, fetchedAt, cacheStatus } = await fetchDirectJson<RawNasaPowerDaily>({
-      url,
-      cacheKey: `nasapower:${coordKey(location.latitude, location.longitude)}:${startCompact}:${endCompact}`,
-      sourceId: 'nasa-power',
-      ttlMs: TTL_HISTORICAL,
-      countRecords: (d) => Object.keys(d.properties?.parameter?.T2M ?? {}).length,
-    });
-    const p = data.properties?.parameter ?? {};
-    const dates = Object.keys(p.T2M ?? p.PRECTOTCORR ?? {}).sort();
-    const daily: HistoricalDailyRecord[] = dates.map((ymd) => {
-      const iso = `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
-      const wsMs = sanitizeMeteorologicalValue(p.WS2M?.[ymd], 0, 120);
-      const psKpa = sanitizeMeteorologicalValue(p.PS?.[ymd], 50, 115);
-      const solarKwh = sanitizeMeteorologicalValue(p.ALLSKY_SFC_SW_DWN?.[ymd], 0, 15);
-      return {
-        date: iso,
-        temperatureMean: sanitizeMeteorologicalValue(p.T2M?.[ymd], -95, 65),
-        temperatureMax: sanitizeMeteorologicalValue(p.T2M_MAX?.[ymd], -95, 65),
-        temperatureMin: sanitizeMeteorologicalValue(p.T2M_MIN?.[ymd], -95, 65),
-        precipitationSum: sanitizeMeteorologicalValue(p.PRECTOTCORR?.[ymd], 0, 2000),
-        windSpeedMax: null,
-        windSpeedMean: wsMs !== null ? Math.round(wsMs * 3.6 * 100) / 100 : null,
-        windDirectionDominant: null,
-        relativeHumidityMean: sanitizeMeteorologicalValue(p.RH2M?.[ymd], 0, 100),
-        surfacePressureMean: psKpa !== null ? Math.round(psKpa * 10 * 10) / 10 : null,
-        cloudCoverMean: null,
-        shortwaveRadiationSum: solarKwh !== null ? Math.round(solarKwh * 3.6 * 100) / 100 : null,
-        et0Evapotranspiration: null,
-        soilMoistureMean: null,
-      };
-    });
-    const monthly = calculateMonthlyAggregation(daily);
-    const annual = calculateAnnualAggregation(daily);
-    const climatology = calculateMonthlyClimatology(monthly);
-    const summary = calculateHistoricalSummary(daily, clampedStart, clampedEndDate);
+  const startCompact = clampedStart.replace(/-/g, '');
+  const endCompact = endDate.replace(/-/g, '');
+  const query = new URLSearchParams({
+    parameters: 'T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,ALLSKY_SFC_SW_DWN,RH2M,WS2M,PS',
+    community: 'RE',
+    longitude: location.longitude.toFixed(4),
+    latitude: location.latitude.toFixed(4),
+    start: startCompact,
+    end: endCompact,
+    format: 'JSON',
+  });
+  const url = `https://power.larc.nasa.gov/api/temporal/daily/point?${query.toString()}`;
+  const { data, fetchedAt, cacheStatus } = await fetchDirectJson<RawNasaPowerDaily>({
+    url,
+    cacheKey: `nasapower:${key}:${startCompact}:${endCompact}`,
+    sourceId: 'nasa-power',
+    ttlMs,
+    countRecords: (d) => Object.keys(d.properties?.parameter?.T2M ?? {}).length,
+  });
+
+  const p = data.properties?.parameter ?? {};
+  const dates = Object.keys(p.T2M ?? p.PRECTOTCORR ?? {}).sort();
+  const daily: HistoricalDailyRecord[] = dates.map((ymd) => {
+    const iso = `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+    const wsMs = sanitizeMeteorologicalValue(p.WS2M?.[ymd], 0, 120);
+    const psKpa = sanitizeMeteorologicalValue(p.PS?.[ymd], 50, 115);
+    const solarKwh = sanitizeMeteorologicalValue(p.ALLSKY_SFC_SW_DWN?.[ymd], 0, 15);
     return {
-      location,
-      startDate: clampedStart,
+      date: iso,
+      temperatureMean: sanitizeMeteorologicalValue(p.T2M?.[ymd], -95, 65),
+      temperatureMax: sanitizeMeteorologicalValue(p.T2M_MAX?.[ymd], -95, 65),
+      temperatureMin: sanitizeMeteorologicalValue(p.T2M_MIN?.[ymd], -95, 65),
+      precipitationSum: sanitizeMeteorologicalValue(p.PRECTOTCORR?.[ymd], 0, 2000),
+      windSpeedMax: null,
+      windSpeedMean: wsMs !== null ? Math.round(wsMs * 3.6 * 100) / 100 : null,
+      windDirectionDominant: null,
+      relativeHumidityMean: sanitizeMeteorologicalValue(p.RH2M?.[ymd], 0, 100),
+      surfacePressureMean: psKpa !== null ? Math.round(psKpa * 10 * 10) / 10 : null,
+      cloudCoverMean: null,
+      shortwaveRadiationSum: solarKwh !== null ? Math.round(solarKwh * 3.6 * 100) / 100 : null,
+      et0Evapotranspiration: null,
+      soilMoistureMean: null,
+    };
+  });
+
+  storeRangeCache(nasaRangeCache, key, {
+    startDate: clampedStart,
+    endDate,
+    daily,
+    fetchedAt,
+    expiresAt: Date.now() + Math.max(ttlMs, TTL_CLIMATE),
+  });
+
+  return { daily, startDate: clampedStart, endDate, fetchedAt, cacheStatus };
+}
+
+// Unified superset-aware ERA5 daily archive fetcher shared across
+// Historical Analysis, Climate Trends, Weather Extremes, Bangladesh, and Insights.
+// Requests 8 core daily variables (halving Open-Meteo weighted API usage),
+// reuses any broader cached date span in <1ms, and transparently falls back
+// to NASA POWER MERRA-2/CERES (with accurate NASA attribution) if Open-Meteo
+// archive quota is temporarily rate-limited (HTTP 429).
+async function fetchEra5DailySeries(
+  location: LocationInfo,
+  clampedStartDate: string,
+  clampedEndDate: string,
+  ttlMs: number
+): Promise<{
+  daily: HistoricalDailyRecord[];
+  startDate: string;
+  endDate: string;
+  fetchedAt: string;
+  cacheStatus: 'LIVE' | 'CACHE_HIT';
+  actualSource: 'open-meteo-era5' | 'nasa-power';
+  attribution: SourceAttribution;
+}> {
+  const key = coordKey(location.latitude, location.longitude);
+  const eraHit = lookupRangeCache(era5RangeCache, key, clampedStartDate, clampedEndDate);
+  if (eraHit) {
+    return {
+      ...eraHit,
+      startDate: clampedStartDate,
       endDate: clampedEndDate,
-      source: 'nasa-power',
-      daily,
-      monthly,
-      annual,
-      climatology,
-      summary,
-      attribution: {
-        sourceId: 'nasa-power',
-        sourceName: 'NASA POWER Daily Point API',
-        provider: 'NASA Langley Research Center (MERRA-2 & CERES)',
-        datasetName: 'POWER Renewable Energy Community Daily',
-        dataCategory: 'Satellite / Assimilation',
-        spatialResolution: '0.5° × 0.625° (~55 km)',
-        temporalResolution: 'Daily',
-        license: 'Public Domain (NASA Open Data)',
-        attributionText: 'Data obtained from NASA Langley Research Center POWER Project',
-        documentationUrl: 'https://power.larc.nasa.gov/docs/services/api/temporal/daily/',
-        fetchedAt,
-        cacheStatus,
-      },
+      actualSource: 'open-meteo-era5',
+      attribution: buildEra5Attribution(eraHit.fetchedAt, 'CACHE_HIT'),
+    };
+  }
+
+  // If Open-Meteo archive is currently in a rate-limit cooldown, route straight
+  // to NASA POWER (1981-present) with zero wasted 429 requests.
+  if (Date.now() < era5RateLimitedUntil) {
+    const nasa = await fetchNasaPowerDailySeries(location, clampedStartDate, clampedEndDate, ttlMs);
+    return {
+      ...nasa,
+      actualSource: 'nasa-power',
+      attribution: buildNasaAttribution(nasa.fetchedAt, nasa.cacheStatus, true),
     };
   }
 
@@ -884,56 +1118,122 @@ export async function getHistoricalWeatherStatic(params: {
       'precipitation_sum',
       'wind_speed_10m_max',
       'wind_speed_10m_mean',
-      'wind_direction_10m_dominant',
       'relative_humidity_2m_mean',
-      'surface_pressure_mean',
-      'cloud_cover_mean',
       'shortwave_radiation_sum',
-      'et0_fao_evapotranspiration',
-      'soil_moisture_0_to_7cm_mean',
     ].join(','),
     timezone: 'auto',
   });
 
   const url = `https://archive-api.open-meteo.com/v1/archive?${query.toString()}`;
-  const { data, fetchedAt, cacheStatus } = await fetchDirectJson<RawOpenMeteoArchive>({
-    url,
-    cacheKey: `era5:${coordKey(location.latitude, location.longitude)}:${clampedStartDate}:${clampedEndDate}`,
-    sourceId: 'open-meteo-historical',
-    ttlMs: TTL_HISTORICAL,
-    countRecords: (d) => d.daily?.time?.length ?? 0,
-  });
+  try {
+    const { data, fetchedAt, cacheStatus } = await fetchDirectJson<RawOpenMeteoArchive>({
+      url,
+      cacheKey: `era5:${key}:${clampedStartDate}:${clampedEndDate}`,
+      sourceId: 'open-meteo-historical',
+      ttlMs,
+      countRecords: (d) => d.daily?.time?.length ?? 0,
+    });
 
-  const d = data.daily ?? {};
-  const times = (d.time ?? []) as string[];
-  const daily: HistoricalDailyRecord[] = times.map((date, idx) => ({
-    date,
-    temperatureMean: sanitizeMeteorologicalValue(d.temperature_2m_mean?.[idx], -95, 65),
-    temperatureMax: sanitizeMeteorologicalValue(d.temperature_2m_max?.[idx], -95, 65),
-    temperatureMin: sanitizeMeteorologicalValue(d.temperature_2m_min?.[idx], -95, 65),
-    precipitationSum: sanitizeMeteorologicalValue(d.precipitation_sum?.[idx], 0, 2000),
-    windSpeedMax: sanitizeMeteorologicalValue(d.wind_speed_10m_max?.[idx], 0, 450),
-    windSpeedMean: sanitizeMeteorologicalValue(d.wind_speed_10m_mean?.[idx], 0, 450),
-    windDirectionDominant: sanitizeMeteorologicalValue(d.wind_direction_10m_dominant?.[idx], 0, 360),
-    relativeHumidityMean: sanitizeMeteorologicalValue(d.relative_humidity_2m_mean?.[idx], 0, 100),
-    surfacePressureMean: sanitizeMeteorologicalValue(d.surface_pressure_mean?.[idx], 500, 1100),
-    cloudCoverMean: sanitizeMeteorologicalValue(d.cloud_cover_mean?.[idx], 0, 100),
-    shortwaveRadiationSum: sanitizeMeteorologicalValue(d.shortwave_radiation_sum?.[idx], 0, 50),
-    et0Evapotranspiration: sanitizeMeteorologicalValue(d.et0_fao_evapotranspiration?.[idx], 0, 40),
-    soilMoistureMean: sanitizeMeteorologicalValue(d.soil_moisture_0_to_7cm_mean?.[idx], 0, 1),
-  }));
+    const d = data.daily ?? {};
+    const times = (d.time ?? []) as string[];
+    const daily: HistoricalDailyRecord[] = times.map((date, idx) => ({
+      date,
+      temperatureMean: sanitizeMeteorologicalValue(d.temperature_2m_mean?.[idx], -95, 65),
+      temperatureMax: sanitizeMeteorologicalValue(d.temperature_2m_max?.[idx], -95, 65),
+      temperatureMin: sanitizeMeteorologicalValue(d.temperature_2m_min?.[idx], -95, 65),
+      precipitationSum: sanitizeMeteorologicalValue(d.precipitation_sum?.[idx], 0, 2000),
+      windSpeedMax: sanitizeMeteorologicalValue(d.wind_speed_10m_max?.[idx], 0, 450),
+      windSpeedMean: sanitizeMeteorologicalValue(d.wind_speed_10m_mean?.[idx], 0, 450),
+      windDirectionDominant: null,
+      relativeHumidityMean: sanitizeMeteorologicalValue(d.relative_humidity_2m_mean?.[idx], 0, 100),
+      surfacePressureMean: null,
+      cloudCoverMean: null,
+      shortwaveRadiationSum: sanitizeMeteorologicalValue(d.shortwave_radiation_sum?.[idx], 0, 50),
+      et0Evapotranspiration: null,
+      soilMoistureMean: null,
+    }));
 
-  const monthly = calculateMonthlyAggregation(daily);
-  const annual = calculateAnnualAggregation(daily);
+    storeRangeCache(era5RangeCache, key, {
+      startDate: clampedStartDate,
+      endDate: clampedEndDate,
+      daily,
+      fetchedAt,
+      expiresAt: Date.now() + Math.max(ttlMs, TTL_CLIMATE),
+    });
+
+    return {
+      daily,
+      startDate: clampedStartDate,
+      endDate: clampedEndDate,
+      fetchedAt,
+      cacheStatus,
+      actualSource: 'open-meteo-era5',
+      attribution: buildEra5Attribution(fetchedAt, cacheStatus),
+    };
+  } catch (err) {
+    if (err instanceof RateLimitError) {
+      era5RateLimitedUntil = Date.now() + (err.isDaily ? 30 * 60_000 : 2 * 60_000);
+      const nasa = await fetchNasaPowerDailySeries(location, clampedStartDate, clampedEndDate, ttlMs);
+      return {
+        ...nasa,
+        actualSource: 'nasa-power',
+        attribution: buildNasaAttribution(nasa.fetchedAt, nasa.cacheStatus, true),
+      };
+    }
+    throw err;
+  }
+}
+
+export async function getHistoricalWeatherStatic(params: {
+  location: LocationInfo;
+  startDate: string;
+  endDate: string;
+  source: 'open-meteo-era5' | 'nasa-power';
+}): Promise<HistoricalAnalysisPayload> {
+  const { location, startDate, endDate, source } = params;
+  const maxArchiveDate = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const clampedEndDate = endDate > maxArchiveDate ? maxArchiveDate : endDate;
+  const clampedStartDate = startDate < '1940-01-01' ? '1940-01-01' : startDate > clampedEndDate ? clampedEndDate : startDate;
+
+  if (source === 'nasa-power') {
+    const nasa = await fetchNasaPowerDailySeries(location, clampedStartDate, clampedEndDate, TTL_HISTORICAL);
+    const monthly = calculateMonthlyAggregation(nasa.daily);
+    const annual = calculateAnnualAggregation(nasa.daily);
+    const climatology = calculateMonthlyClimatology(monthly);
+    const summary = calculateHistoricalSummary(nasa.daily, nasa.startDate, nasa.endDate);
+    return {
+      location,
+      startDate: nasa.startDate,
+      endDate: nasa.endDate,
+      source: 'nasa-power',
+      daily: nasa.daily,
+      monthly,
+      annual,
+      climatology,
+      summary,
+      attribution: buildNasaAttribution(nasa.fetchedAt, nasa.cacheStatus, false),
+    };
+  }
+
+  const series = await fetchEra5DailySeries(
+    location,
+    clampedStartDate,
+    clampedEndDate,
+    TTL_HISTORICAL
+  );
+
+  const monthly = calculateMonthlyAggregation(series.daily);
+  const annual = calculateAnnualAggregation(series.daily);
   const climatology = calculateMonthlyClimatology(monthly);
-  const summary = calculateHistoricalSummary(daily, clampedStartDate, clampedEndDate);
+  const summary = calculateHistoricalSummary(series.daily, series.startDate, series.endDate);
 
+  const isNasa = series.actualSource === 'nasa-power';
   recordExplorerBatch(
-    daily.slice(-30).flatMap((row) => {
+    series.daily.slice(-30).flatMap((row) => {
       const out: DataExplorerRecord[] = [];
       if (row.temperatureMean !== null) {
         out.push({
-          id: `era5:${location.name}:${row.date}:temperature_2m_mean`,
+          id: `${isNasa ? 'nasa' : 'era5'}:${location.name}:${row.date}:temperature_2m_mean`,
           locationName: location.name,
           country: location.country,
           latitude: location.latitude,
@@ -942,10 +1242,10 @@ export async function getHistoricalWeatherStatic(params: {
           variable: 'temperature_2m_mean',
           value: row.temperatureMean,
           unit: '°C',
-          source: 'Open-Meteo Historical (ERA5)',
-          datasetType: 'ERA5 / ERA5-Land Reanalysis',
-          classification: 'Historical Reanalysis',
-          collectedAt: fetchedAt,
+          source: isNasa ? 'NASA POWER Daily Point API' : 'Open-Meteo Historical (ERA5)',
+          datasetType: isNasa ? 'MERRA-2 / CERES Assimilation' : 'ERA5 / ERA5-Land Reanalysis',
+          classification: isNasa ? 'Satellite / Assimilation' : 'Historical Reanalysis',
+          collectedAt: series.fetchedAt,
         });
       }
       return out;
@@ -954,28 +1254,15 @@ export async function getHistoricalWeatherStatic(params: {
 
   return {
     location,
-    startDate: clampedStartDate,
-    endDate: clampedEndDate,
-    source: 'open-meteo-era5',
-    daily,
+    startDate: series.startDate,
+    endDate: series.endDate,
+    source: series.actualSource,
+    daily: series.daily,
     monthly,
     annual,
     climatology,
     summary,
-    attribution: {
-      sourceId: 'open-meteo-historical',
-      sourceName: 'Open-Meteo Historical Weather API',
-      provider: 'Open-Meteo / Copernicus ECMWF ERA5 & ERA5-Land',
-      datasetName: 'ERA5 / ERA5-Land Seamless Reanalysis',
-      dataCategory: 'Historical Reanalysis',
-      spatialResolution: '9–25 km gridded reanalysis',
-      temporalResolution: 'Daily',
-      license: 'CC BY 4.0',
-      attributionText: 'Contains modified Copernicus Climate Change Service ERA5 information via Open-Meteo.com',
-      documentationUrl: 'https://open-meteo.com/en/docs/historical-weather-api',
-      fetchedAt,
-      cacheStatus,
-    },
+    attribution: series.attribution,
   };
 }
 
@@ -998,72 +1285,48 @@ export async function getClimateTrendsStatic(params: {
   const rawEndDate = `${fetchEndYear}-12-31`;
   const endDate = rawEndDate > maxAllowedDate ? maxAllowedDate : rawEndDate;
 
-  const query = new URLSearchParams({
-    latitude: location.latitude.toFixed(4),
-    longitude: location.longitude.toFixed(4),
-    start_date: startDate,
-    end_date: endDate,
-    daily: [
-      'temperature_2m_mean',
-      'temperature_2m_max',
-      'temperature_2m_min',
-      'precipitation_sum',
-      'wind_speed_10m_mean',
-      'relative_humidity_2m_mean',
-      'shortwave_radiation_sum',
-      'et0_fao_evapotranspiration',
-    ].join(','),
-    timezone: 'auto',
-  });
+  const series = await fetchEra5DailySeries(
+    location,
+    startDate,
+    endDate,
+    TTL_CLIMATE
+  );
 
-  const url = `https://archive-api.open-meteo.com/v1/archive?${query.toString()}`;
-  const { data, fetchedAt, cacheStatus } = await fetchDirectJson<RawOpenMeteoArchive>({
-    url,
-    cacheKey: `climate-trends:${coordKey(location.latitude, location.longitude)}:${startDate}:${endDate}`,
-    sourceId: 'open-meteo-historical',
-    ttlMs: TTL_CLIMATE,
-    countRecords: (d) => d.daily?.time?.length ?? 0,
-  });
+  const effectiveStartYear = series.actualSource === 'nasa-power' ? Math.max(1981, startYear) : startYear;
+  const effectiveBaseStart =
+    series.actualSource === 'nasa-power' && baselineEndYear < 1995
+      ? 1981
+      : series.actualSource === 'nasa-power'
+      ? Math.max(1981, baselineStartYear)
+      : baselineStartYear;
+  const effectiveBaseEnd =
+    series.actualSource === 'nasa-power' && baselineEndYear < 1995 ? 2010 : baselineEndYear;
 
-  const d = data.daily ?? {};
-  const times = (d.time ?? []) as string[];
-  const daily: HistoricalDailyRecord[] = times.map((date, idx) => ({
-    date,
-    temperatureMean: sanitizeMeteorologicalValue(d.temperature_2m_mean?.[idx], -95, 65),
-    temperatureMax: sanitizeMeteorologicalValue(d.temperature_2m_max?.[idx], -95, 65),
-    temperatureMin: sanitizeMeteorologicalValue(d.temperature_2m_min?.[idx], -95, 65),
-    precipitationSum: sanitizeMeteorologicalValue(d.precipitation_sum?.[idx], 0, 2000),
-    windSpeedMax: null,
-    windSpeedMean: sanitizeMeteorologicalValue(d.wind_speed_10m_mean?.[idx], 0, 450),
-    windDirectionDominant: null,
-    relativeHumidityMean: sanitizeMeteorologicalValue(d.relative_humidity_2m_mean?.[idx], 0, 100),
-    surfacePressureMean: null,
-    cloudCoverMean: null,
-    shortwaveRadiationSum: sanitizeMeteorologicalValue(d.shortwave_radiation_sum?.[idx], 0, 50),
-    et0Evapotranspiration: sanitizeMeteorologicalValue(d.et0_fao_evapotranspiration?.[idx], 0, 40),
-    soilMoistureMean: null,
-  }));
-
-  const allAnnual = calculateAnnualAggregation(daily);
+  const allAnnual = calculateAnnualAggregation(series.daily);
   const { baselineTempMean, baselinePrecipMean, baselineValidYears, annualWithAnomalies } =
-    calculateTemperatureAnomalies(allAnnual, baselineStartYear, baselineEndYear);
+    calculateTemperatureAnomalies(allAnnual, effectiveBaseStart, effectiveBaseEnd);
 
-  const selectedAnnual = annualWithAnomalies.filter((a) => a.year >= startYear && a.year <= endYear);
-  const selectedDaily = daily.filter((r) => {
+  const selectedAnnual = annualWithAnomalies.filter((a) => a.year >= effectiveStartYear && a.year <= endYear);
+  const selectedDaily = series.daily.filter((r) => {
     const yr = Number(r.date.slice(0, 4));
-    return yr >= startYear && yr <= endYear;
+    return yr >= effectiveStartYear && yr <= endYear;
   });
   const selectedMonthly = calculateMonthlyAggregation(selectedDaily);
   const climatology = calculateMonthlyClimatology(selectedMonthly);
   const decades = calculateDecadalComparison(selectedAnnual, baselineTempMean);
   const completeYears = selectedAnnual.filter((a) => a.coveragePct >= 80);
 
+  const attribution: SourceAttribution =
+    series.actualSource === 'nasa-power'
+      ? series.attribution
+      : buildEra5Attribution(series.fetchedAt, series.cacheStatus, 'Daily aggregated to Monthly & Annual');
+
   return {
     location,
-    startYear,
+    startYear: effectiveStartYear,
     endYear,
-    baselineStartYear,
-    baselineEndYear,
+    baselineStartYear: effectiveBaseStart,
+    baselineEndYear: effectiveBaseEnd,
     baselineTempMean,
     baselinePrecipMean,
     baselineValidYears,
@@ -1078,20 +1341,7 @@ export async function getClimateTrendsStatic(params: {
       selectedAnnual.length > 0
         ? Math.round((selectedAnnual.reduce((acc, a) => acc + a.coveragePct, 0) / selectedAnnual.length) * 10) / 10
         : 0,
-    attribution: {
-      sourceId: 'open-meteo-historical',
-      sourceName: 'Open-Meteo Historical Weather API (ERA5)',
-      provider: 'Open-Meteo / Copernicus ECMWF ERA5',
-      datasetName: 'ERA5 Seamless Reanalysis (1940–Present)',
-      dataCategory: 'Historical Reanalysis',
-      spatialResolution: '9–25 km gridded reanalysis',
-      temporalResolution: 'Daily aggregated to Monthly & Annual',
-      license: 'CC BY 4.0',
-      attributionText: 'Contains modified Copernicus Climate Change Service ERA5 information via Open-Meteo.com',
-      documentationUrl: 'https://open-meteo.com/en/docs/historical-weather-api',
-      fetchedAt,
-      cacheStatus,
-    },
+    attribution,
   };
 }
 
@@ -1114,12 +1364,14 @@ async function getWorldBankScenariosStatic(
       cacheKey: `wb-ssp:${iso3}:${variable}`,
       sourceId: 'world-bank-cckp',
       ttlMs: TTL_CLIMATE,
+      persistSession: true,
     }),
     fetchDirectJson<{ data?: Record<string, Record<string, number>> }>({
       url: histUrl,
       cacheKey: `wb-era5:${iso3}:${variable}`,
       sourceId: 'world-bank-cckp',
       ttlMs: TTL_CLIMATE,
+      persistSession: true,
     }),
   ]);
 
@@ -1354,12 +1606,14 @@ export async function getCountryComparisonStatic(params: {
       cacheKey: `wb-compare-tas:${codes.slice().sort().join(',')}`,
       sourceId: 'world-bank-cckp',
       ttlMs: TTL_CLIMATE,
+      persistSession: true,
     }),
     fetchDirectJson<{ data?: Record<string, Record<string, number>> }>({
       url: prUrl,
       cacheKey: `wb-compare-pr:${codes.slice().sort().join(',')}`,
       sourceId: 'world-bank-cckp',
       ttlMs: TTL_CLIMATE,
+      persistSession: true,
     }),
   ]);
 
@@ -1594,8 +1848,8 @@ export async function queryExplorerRecordsStatic(params: {
   };
 
   let filtered = all;
-  if (params.search) {
-    const s = params.search.toLowerCase();
+  if (params.search && params.search.trim()) {
+    const s = params.search.trim().toLowerCase();
     filtered = filtered.filter(
       (r) =>
         r.locationName.toLowerCase().includes(s) ||
@@ -1604,10 +1858,12 @@ export async function queryExplorerRecordsStatic(params: {
         r.source.toLowerCase().includes(s)
     );
   }
-  if (params.country) filtered = filtered.filter((r) => r.country === params.country);
-  if (params.variable) filtered = filtered.filter((r) => r.variable === params.variable);
-  if (params.source) filtered = filtered.filter((r) => r.source === params.source);
-  if (params.classification) filtered = filtered.filter((r) => r.classification === params.classification);
+  if (params.country && params.country !== 'all') filtered = filtered.filter((r) => r.country === params.country);
+  if (params.variable && params.variable !== 'all') filtered = filtered.filter((r) => r.variable === params.variable);
+  if (params.source && params.source !== 'all') filtered = filtered.filter((r) => r.source === params.source);
+  if (params.classification && params.classification !== 'all') {
+    filtered = filtered.filter((r) => r.classification === params.classification);
+  }
   if (params.startDate) filtered = filtered.filter((r) => r.dateTime >= params.startDate!);
   if (params.endDate) filtered = filtered.filter((r) => r.dateTime <= `${params.endDate!}T23:59:59`);
 
@@ -1676,13 +1932,13 @@ export function removeSavedLocationStatic(id: string): LocationInfo[] {
   return next;
 }
 
-export function exportDatasetStatic(payload: {
+export async function exportDatasetStatic(payload: {
   format: 'csv' | 'xlsx';
   filename: string;
   metadata: Record<string, string>;
   columns: string[];
   rows: Array<Record<string, string | number | boolean | null>>;
-}): void {
+}): Promise<void> {
   const safeFilename = payload.filename.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 75) || 'climate_dataset';
 
   if (payload.format === 'csv') {
@@ -1713,6 +1969,8 @@ export function exportDatasetStatic(payload: {
     return;
   }
 
+  // Dynamically load SheetJS only when the user actually clicks Export Excel
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const orderedRows = payload.rows.map((row) => {
     const clean: Record<string, unknown> = {};

@@ -152,10 +152,10 @@ export async function fetchWeatherForecast(loc: LocationInfo, days = 14) {
   );
 }
 
-export async function fetchGlobalMap() {
+export async function fetchGlobalMap(forceRefresh = false) {
   return withBackendFallback(
     () => apiGet<{ points: GlobalMapPoint[]; attribution: SourceAttribution }>('/api/weather/global-map'),
-    () => getBatchCurrentWeatherStatic()
+    () => getBatchCurrentWeatherStatic(undefined, 'global-41-cities', forceRefresh)
   );
 }
 
@@ -457,8 +457,8 @@ export async function downloadDatasetExport(payload: {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
     },
-    () => {
-      exportDatasetStatic(payload);
+    async () => {
+      await exportDatasetStatic(payload);
     }
   );
 }

@@ -43,9 +43,35 @@ export function ExtremesPage() {
   const [heavyPrecipMm, setHeavyPrecipMm] = useState(50);
   const [dryDayMm, setDryDayMm] = useState(1);
 
+  const [hotInput, setHotInput] = useState('35');
+  const [coldInput, setColdInput] = useState('10');
+  const [rainInput, setRainInput] = useState('50');
+
   const [data, setData] = useState<ExtremeWeatherPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Debounce and validate threshold text inputs before recomputing
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const parsedHot = Number(hotInput);
+      if (hotInput.trim() !== '' && Number.isFinite(parsedHot)) {
+        const clamped = Math.min(55, Math.max(15, parsedHot));
+        setHotDayC((prev) => (prev === clamped ? prev : clamped));
+      }
+      const parsedCold = Number(coldInput);
+      if (coldInput.trim() !== '' && Number.isFinite(parsedCold)) {
+        const clamped = Math.min(25, Math.max(-40, parsedCold));
+        setColdDayC((prev) => (prev === clamped ? prev : clamped));
+      }
+      const parsedRain = Number(rainInput);
+      if (rainInput.trim() !== '' && Number.isFinite(parsedRain)) {
+        const clamped = Math.min(250, Math.max(5, parsedRain));
+        setHeavyPrecipMm((prev) => (prev === clamped ? prev : clamped));
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [hotInput, coldInput, rainInput]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,6 +105,9 @@ export function ExtremesPage() {
     setColdDayC(10);
     setHeavyPrecipMm(50);
     setDryDayMm(1);
+    setHotInput('35');
+    setColdInput('10');
+    setRainInput('50');
   };
 
   const tUnit = temperatureUnitSymbol(units.temperature);
@@ -175,9 +204,9 @@ export function ExtremesPage() {
               id="ext-hot"
               type="number"
               min={15}
-              max={50}
-              value={hotDayC}
-              onChange={(e) => setHotDayC(Number(e.target.value))}
+              max={55}
+              value={hotInput}
+              onChange={(e) => setHotInput(e.target.value)}
               className="h-9 w-full px-2.5 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md"
             />
           </div>
@@ -190,8 +219,8 @@ export function ExtremesPage() {
               type="number"
               min={-40}
               max={25}
-              value={coldDayC}
-              onChange={(e) => setColdDayC(Number(e.target.value))}
+              value={coldInput}
+              onChange={(e) => setColdInput(e.target.value)}
               className="h-9 w-full px-2.5 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md"
             />
           </div>
@@ -204,8 +233,8 @@ export function ExtremesPage() {
               type="number"
               min={5}
               max={250}
-              value={heavyPrecipMm}
-              onChange={(e) => setHeavyPrecipMm(Number(e.target.value))}
+              value={rainInput}
+              onChange={(e) => setRainInput(e.target.value)}
               className="h-9 w-full px-2.5 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md"
             />
           </div>
@@ -221,10 +250,10 @@ export function ExtremesPage() {
         </div>
       </div>
 
-      {loading && <LoadingGrid cards={6} showChart />}
+      {loading && !data && <LoadingGrid cards={6} showChart />}
       {!loading && error && <ErrorState message={error} onRetry={load} />}
 
-      {!loading && !error && data && (
+      {!error && data && (
         <>
           <SourceBanner attribution={data.attribution} />
 
